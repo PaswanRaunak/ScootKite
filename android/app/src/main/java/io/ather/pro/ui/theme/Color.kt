@@ -4,7 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// Legacy screen names resolve to the current Material color roles, including wallpaper changes.
+// Legacy screen names resolve to the current Material color roles, including night mode.
 val AtherBackground: Color @Composable get() = MaterialTheme.colorScheme.background
 val AtherCard: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainer
 val AtherDivider: Color @Composable get() = MaterialTheme.colorScheme.outlineVariant

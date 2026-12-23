@@ -88,10 +88,8 @@ fun TripHistoryPanel(
         trips.take(COMPACT_TRIP_COUNT)
     }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
-        shape = RoundedCornerShape(20.dp)
+    io.ather.pro.ui.theme.GlassCard(
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -104,7 +102,7 @@ fun TripHistoryPanel(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "AUTO TRIP LOGS",
+                        text = "Trip history",
                         color = colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall
                     )
@@ -225,7 +223,8 @@ fun TripHistoryPanel(
         ModalBottomSheet(
             onDismissRequest = { selectedTrip = null },
             sheetState = sheetState,
-            containerColor = colorScheme.surface,
+            containerColor = colorScheme.surface.copy(alpha = .97f),
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             contentColor = colorScheme.onSurface,
             dragHandle = { BottomSheetDefaults.DragHandle(color = colorScheme.outline) }
         ) {
@@ -300,9 +299,9 @@ private fun TripOwnershipSummaryCard(
             .semantics(mergeDescendants = true) {
                 contentDescription = "Trip Insights Summary: Total Distance ${String.format(Locale.US, "%.1f", totalDistanceKm)} km, km per unit ${kmPerUnit?.let { String.format(Locale.US, "%.2f", it) } ?: "unavailable"}, Total Cost ₹${String.format(Locale.US, "%.2f", totalCost)}"
             },
-        colors = CardDefaults.cardColors(containerColor = colorScheme.background),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow.copy(alpha = .68f)),
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.8f))
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = .55f))
     ) {
         Column(
             modifier = Modifier
@@ -316,7 +315,7 @@ private fun TripOwnershipSummaryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "OWNERSHIP INTELLIGENCE",
+                    text = "Ride summary",
                     color = colorScheme.primary,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
@@ -435,9 +434,9 @@ private fun TripRecordCard(
             .semantics(mergeDescendants = true) {
                 contentDescription = "Trip ${String.format(Locale.US, "%.1f", trip.distanceKm)} km, Cost ₹${String.format(Locale.US, "%.2f", effectiveCost)}"
             },
-        colors = CardDefaults.cardColors(containerColor = colorScheme.background),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow.copy(alpha = .68f)),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.6f))
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = .55f))
     ) {
         Column(
             modifier = Modifier
@@ -547,7 +546,7 @@ private fun TripDetailSheetContent(
         ) {
             Column {
                 Text(
-                    text = "TRIP TELEMETRY",
+                    text = "Ride details",
                     color = colorScheme.primary,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -564,7 +563,7 @@ private fun TripDetailSheetContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = colorScheme.background),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow.copy(alpha = .68f)),
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.dp, colorScheme.outline)
         ) {
@@ -575,7 +574,7 @@ private fun TripDetailSheetContent(
             ) {
                 Column {
                     Text(
-                        text = "TOTAL DISTANCE",
+                        text = "Total distance",
                         color = colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall
                     )
@@ -587,7 +586,7 @@ private fun TripDetailSheetContent(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "ELECTRICITY COST",
+                        text = "Electricity cost",
                         color = colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall
                     )
@@ -602,7 +601,7 @@ private fun TripDetailSheetContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = colorScheme.background),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow.copy(alpha = .68f)),
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.dp, colorScheme.outline)
         ) {
@@ -648,7 +647,7 @@ private fun TripDetailSheetContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = colorScheme.background),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLow.copy(alpha = .68f)),
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.dp, colorScheme.outline)
         ) {

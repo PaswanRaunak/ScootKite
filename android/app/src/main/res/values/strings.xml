@@ -1,15 +1,16 @@
 <resources>
-    <string name="app_name">AtherMate</string>
-    <string name="widget_title">AtherMate</string>
+    <string name="independent_notice">ScootKite is an independent app. It is not affiliated with, endorsed by, or sponsored by Ather Energy Limited.</string>
+    <string name="app_name">ScootKite</string>
+    <string name="widget_title">ScootKite</string>
     <string name="widget_description">Battery and remaining kilometres in each supported ride mode</string>
-    <string name="widget_content_description">AtherMate battery and range widget</string>
+    <string name="widget_content_description">ScootKite battery and range widget</string>
     <string name="widget_soc_placeholder">—</string>
     <string name="widget_range_placeholder">Range —</string>
     <string name="widget_sync_never">Never synced</string>
     <string name="widget_connection_offline">OFFLINE</string>
     <string name="widget_modes_empty">Open app to sync mode ranges</string>
     <string name="widget_refresh_description">Refresh scooter readings</string>
-    <string name="widget_charging_title">AtherMate Charging</string>
+    <string name="widget_charging_title">ScootKite Charging</string>
     <string name="widget_charging_description">Big battery percentage with charge progress and ETA while charging. Also available on the lock screen (Android 15)</string>
     <string name="widget_charge_state_placeholder">Not charging</string>
     <string name="notif_channel_vehicle">Vehicle link</string>

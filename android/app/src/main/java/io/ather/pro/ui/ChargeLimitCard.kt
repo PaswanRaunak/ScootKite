@@ -1,8 +1,7 @@
 package io.ather.pro.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import io.ather.pro.ui.theme.GlassSegments
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,6 +13,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import io.ather.pro.ui.theme.glassRim
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChargeLimitCard(
     snapshot: ChargeLimitController.Snapshot,
@@ -77,7 +81,7 @@ fun ChargeLimitCard(
             // header: title + live status
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Automatic charge limit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Charge limit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(7.dp).clip(CircleShape).background(statusColor))
                         Text(if (snapshot.enabled) "$statusLabel · ${snapshot.percent}%" else statusLabel,
@@ -110,24 +114,24 @@ fun ChargeLimitCard(
             Slider(value = selected.toFloat(), onValueChange = { selected = it.roundToInt() },
                 valueRange = ChargeLimitController.MIN_PERCENT.toFloat()..ChargeLimitController.MAX_PERCENT.toFloat(),
                 steps = ChargeLimitController.MAX_PERCENT - ChargeLimitController.MIN_PERCENT - 1,
+                thumb = {
+                    Box(Modifier.size(width = 39.dp, height = 28.dp).shadow(4.dp, CircleShape)
+                        .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFE1EDE7))), CircleShape)
+                        .glassRim(CircleShape))
+                },
+                track = {
+                    val fraction = (selected - ChargeLimitController.MIN_PERCENT).toFloat() /
+                        (ChargeLimitController.MAX_PERCENT - ChargeLimitController.MIN_PERCENT)
+                    Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(colors.outlineVariant)) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f))
+                            .background(colors.primary))
+                    }
+                },
                 modifier = Modifier.semantics { contentDescription = "Charge target percent" })
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(60, 70, 80, 90, 100).forEach { target ->
-                    FilterChip(selected = selected == target, onClick = { selected = target }, label = { Text("$target%") })
-                }
-            }
+            GlassSegments(listOf(60, 70, 80, 90, 100), selected, { "$it%" }) { selected = it }
+            Text("Charger power", style = MaterialTheme.typography.titleSmall)
+            GlassSegments(ChargeTimeEstimator.CHARGER_POWERS.toList(), power, { "$it W" }) { power = it }
 
-            // charger power
-            Text("CHARGER POWER", style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant, letterSpacing = 1.sp)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChargeTimeEstimator.CHARGER_POWERS.forEach { watts ->
-                    FilterChip(selected = power == watts, onClick = { power = watts },
-                        label = { Text("$watts W") })
-                }
-            }
-
-            // ETA panel
             Box(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
@@ -137,14 +141,14 @@ fun ChargeLimitCard(
                     if (estimate != null) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("REACHING $selected%", style = MaterialTheme.typography.labelSmall,
-                                    color = colors.onSurfaceVariant, letterSpacing = 1.sp)
+                                Text("Target at $selected%", style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant)
                                 Text("${day(estimate.targetAtMs)} ${at(estimate.targetAtMs)}",
                                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("PAUSE", style = MaterialTheme.typography.labelSmall,
-                                    color = colors.onSurfaceVariant, letterSpacing = 1.sp)
+                                Text("Pause", style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Icon(Icons.Default.Schedule, null, Modifier.size(14.dp), tint = colors.tertiary)
                                     Text(at(estimate.stopAtMs), style = MaterialTheme.typography.titleLarge,
@@ -180,7 +184,7 @@ fun ChargeLimitCard(
                     }
                 }
             }
-            Button(onClick = { onPercentChange(selected, power) }, modifier = Modifier.fillMaxWidth(),
+            io.ather.pro.ui.motion.FilledActionButton(onClick = { onPercentChange(selected, power) }, modifier = Modifier.fillMaxWidth(),
                 enabled = !pending && (!snapshot.enabled || unapplied)) {
                 Text(if (snapshot.enabled) "Apply $selected% limit" else "Enable $selected% limit")
             }

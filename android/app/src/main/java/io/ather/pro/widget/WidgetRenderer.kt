@@ -10,7 +10,6 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import io.ather.pro.ui.theme.materialColorScheme
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import android.content.res.Configuration
 import java.util.Date
@@ -121,7 +120,7 @@ object WidgetRenderer {
                 addView(R.id.widget_modes_rows, row)
             }
             setContentDescription(R.id.widget_root,
-                "AtherMate. Battery ${snapshot.socText}${if (snapshot.charging) ", charging" else ""}. " +
+                "ScootKite. Battery ${snapshot.socText}${if (snapshot.charging) ", charging" else ""}. " +
                     "${snapshot.modesLabel}: ${snapshot.modesText}. ${snapshot.chargeLabel}. $status. ${snapshot.syncLabel}")
         }
     }
@@ -166,7 +165,7 @@ object WidgetRenderer {
         val accent = colors.primary.toArgb()
         val primary = colors.onSurface.toArgb()
         val secondary = colors.onSurfaceVariant.toArgb()
-        val chargingColor = if (colors.surface.luminance() > 0.5f) 0xFF059669.toInt() else 0xFF34D399.toInt()
+        val chargingColor = accent
         val fresh = snapshot.connectionLabel == "LIVE" && now - snapshot.updatedAtMs in 0L..60_000L
         val charging = snapshot.charging
         val status = when {
@@ -212,7 +211,7 @@ object WidgetRenderer {
                 DateFormat.getTimeFormat(context).format(Date(snapshot.updatedAtMs)) else "Not synced")
             setTextColor(R.id.widget_charge_sync, secondary)
             setContentDescription(R.id.widget_charge_root,
-                "AtherMate. Battery ${snapshot.socText}${if (charging) ", charging" else ""}. $status. " +
+                "ScootKite. Battery ${snapshot.socText}${if (charging) ", charging" else ""}. $status. " +
                     (eta ?: snapshot.syncLabel))
         }
     }

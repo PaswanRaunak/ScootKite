@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import io.ather.pro.ui.theme.themeGlassSurface
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -86,16 +87,16 @@ fun QrScanScreen(onDecoded: (String) -> Unit, onClose: () -> Unit) {
                 }
             }
         }
-        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
-            Icon(Icons.Default.Close, contentDescription = "Close scanner", tint = Color.White)
+        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(14.dp).themeGlassSurface(RoundedCornerShape(50))) {
+            Icon(Icons.Default.Close, contentDescription = "Close scanner", tint = MaterialTheme.colorScheme.onSurface)
         }
         Surface(
             color = Color.Black.copy(alpha = 0.55f),
             shape = RoundedCornerShape(50),
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 36.dp)
         ) {
             Text(
-                "Scan the QR on the scooter's dashboard",
+                "Scan the QR code on your dash",
                 color = Color.White,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)

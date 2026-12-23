@@ -52,5 +52,32 @@ data class AuthUiState(
     val scooters: List<DiscoveredScooter> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val otpError: OtpError? = null,
+    val resending: Boolean = false,
     val session: AuthSession? = null
-)
+) {
+    fun startOver() = AuthUiState(phone = phone, countryCode = countryCode)
+
+    // Keep the previous challenge usable until the service accepts the replacement.
+    fun codeSent(pair: LoginPkce.Pair, nowMillis: Long) = copy(
+        step = AuthStep.OTP,
+        otp = "",
+        pkce = pair,
+        resendAvailableAtMillis = nowMillis + 30_000L,
+        isLoading = false,
+        resending = false,
+        errorMessage = null,
+        otpError = null
+    )
+
+    fun codeFailed(error: Throwable, verifying: Boolean = false) = copy(
+        isLoading = false,
+        resending = false,
+        errorMessage = null,
+        otpError = when (error) {
+            is SignInException -> error.problem
+            is java.io.IOException -> OtpError.CONNECTION
+            else -> if (verifying) OtpError.VERIFY else OtpError.SEND
+        }
+    )
+}

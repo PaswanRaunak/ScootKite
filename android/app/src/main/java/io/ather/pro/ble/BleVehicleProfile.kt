@@ -152,5 +152,5 @@ object BleVehicleProfile {
     // ---- Dash call-reject auto-SMS (original: endCallAndSendMessage) ----------------
     const val PREF_SMS_ON_REJECT = "sms_on_call_reject"
     const val PREF_SMS_TEMPLATE = "sms_reject_template"
-    const val DEFAULT_SMS_TEMPLATE = "I'm riding. Will call you back. - Sent from AtherMate"
+    const val DEFAULT_SMS_TEMPLATE = "I'm riding. Will call you back. - Sent from ScootKite"
 }

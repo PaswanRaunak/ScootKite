@@ -12,6 +12,8 @@ import android.content.Context
 import com.google.gson.JsonObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -38,7 +40,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 class VehicleGattServerManager(
     private val context: Context,
     private val scope: CoroutineScope,
+    private val acceptDevice: (BluetoothDevice) -> Boolean,
     private val onConnectionChanged: (device: BluetoothDevice?, connected: Boolean) -> Unit,
+    private val onServicesReady: () -> Unit,
+    private val onTransportReady: () -> Unit,
+    private val onMediaReady: () -> Unit,
     private val onCommand: (command: Int, device: BluetoothDevice) -> Unit,
     private val onLog: (String) -> Unit
 ) {
@@ -52,14 +58,16 @@ class VehicleGattServerManager(
     )
 
     private var gattServer: BluetoothGattServer? = null
-    private var client: BluetoothDevice? = null
+    @Volatile private var client: BluetoothDevice? = null
+    private val subscriptions = DashSubscriptions()
+    @Volatile private var pending: CompletableDeferred<Int>? = null
+    private val sizes = java.util.concurrent.ConcurrentHashMap<BluetoothDevice, Int>()
     @Volatile private var allServicesAdded = false
 
     private val notifyLock = Any()
     private val notifyQueue: Queue<Pair<Int, ByteArray>> = ArrayDeque()
     private var notifyJob: Job? = null
     private val notifying = AtomicBoolean(false)
-    private var negotiatedMtu = BleVehicleProfile.MAX_PAYLOAD_BYTES
     private val notifyMutex = Mutex()
 
     // ---------------------------------------------------------------- lifecycle
@@ -71,7 +79,11 @@ class VehicleGattServerManager(
         allServicesAdded = false
         server.clearServices()
         // Add only the first service; the chain continues in onServiceAdded.
-        server.addService(buildService(BleVehicleProfile.CALL_SERVICE))
+        if (!server.addService(buildService(BleVehicleProfile.CALL_SERVICE))) {
+            server.close()
+            gattServer = null
+            return false
+        }
         onLog("GATT server created — adding services sequentially (CALL → MEDIA → SOCIAL → TBT → VOICE)")
         return true
     }
@@ -88,6 +100,9 @@ class VehicleGattServerManager(
     }
 
     fun stop() {
+        subscriptions.clear()
+        sizes.clear()
+        pending?.cancel()
         synchronized(notifyLock) { notifyQueue.clear() }
         notifyJob?.cancel()
         client?.let { gattServer?.cancelConnection(it) }
@@ -99,9 +114,20 @@ class VehicleGattServerManager(
 
     // ---------------------------------------------------------------- public send API
 
+    suspend fun sendIdentity(device: BluetoothDevice, identity: ByteArray): Boolean =
+        notifyMutex.withLock { notifyOne(device, BleVehicleProfile.PAYLOAD_CONNECTION, identity) }
+
+    fun canSend(type: Int): Boolean = subscriptions.ready(dashService(type))
+
     /** Queue a typed JSON payload for the connected vehicle (Ather addDataToNotifyData). */
     fun sendPayload(type: Int, bytes: ByteArray) {
-        synchronized(notifyLock) { notifyQueue.add(type to bytes) }
+        if (!canSend(type)) return
+        synchronized(notifyLock) {
+            if (type == BleVehicleProfile.PAYLOAD_MEDIA || type == BleVehicleProfile.PAYLOAD_CONNECTION) {
+                notifyQueue.removeAll { it.first == type }
+            }
+            notifyQueue.add(type to bytes)
+        }
         drainQueue()
     }
 
@@ -114,8 +140,8 @@ class VehicleGattServerManager(
                 while (true) {
                     val (type, bytes) = synchronized(notifyLock) { notifyQueue.poll() } ?: break
                     val device = client ?: break
-                    notifyMutex.withLock { notifyChunked(device, type, bytes) }
-                    onLog("sent payload t=$type (${bytes.size} B)")
+                    val sent = notifyMutex.withLock { notifyOne(device, type, bytes) }
+                    onLog(if (sent) "sent payload t=$type" else "delivery failed t=$type")
                 }
             } finally {
                 notifying.set(false)
@@ -124,36 +150,41 @@ class VehicleGattServerManager(
         }
     }
 
-    /** Each payload type rides its OWN service's notify characteristic. */
-    private fun serviceForType(type: Int): UUID = when (type) {
-        BleVehicleProfile.PAYLOAD_PHONE_CALL, BleVehicleProfile.PAYLOAD_CONNECTION -> BleVehicleProfile.CALL_SERVICE
-        BleVehicleProfile.PAYLOAD_MEDIA, BleVehicleProfile.PAYLOAD_ALBUM_ART -> BleVehicleProfile.MEDIA_SERVICE
-        BleVehicleProfile.PAYLOAD_WHATSAPP -> BleVehicleProfile.SOCIAL_SERVICE
-        BleVehicleProfile.PAYLOAD_TBT -> BleVehicleProfile.TBT_SERVICE
-        BleVehicleProfile.PAYLOAD_VC_UPTIME, BleVehicleProfile.PAYLOAD_VOICE -> BleVehicleProfile.VOICE_SERVICE
-        else -> BleVehicleProfile.CALL_SERVICE
-    }
-
-    /** Split to MTU-3 chunks; each chunk prefixed with [seq, moreFlag]. */
-    private suspend fun notifyChunked(device: BluetoothDevice, type: Int, bytes: ByteArray) {
-        val chunkSize = minOf(negotiatedMtu - 3, BleVehicleProfile.MAX_PAYLOAD_BYTES) - 2
-        val chunks = if (bytes.size <= chunkSize) listOf(bytes)
-        else bytes.toList().chunked(chunkSize).map { it.toByteArray() }
-        chunks.forEachIndexed { i, chunk ->
-            val payload = if (chunks.size == 1) chunk
-            else byteArrayOf(i.toByte(), if (i == chunks.size - 1) 1 else 0) + chunk
-            if (!sendNotify(device, type, payload)) { delay(50); sendNotify(device, type, payload) }
-            delay(20)
+    private suspend fun notifyOne(device: BluetoothDevice, type: Int, bytes: ByteArray): Boolean {
+        val payload = VehiclePayloadCodec.fit(bytes, sizes[device] ?: 23) ?: run {
+            onLog("Waiting for a larger dash MTU for t=$type")
+            return false
         }
+        repeat(3) {
+            if (device != client || !canSend(type) || device.bondState != BluetoothDevice.BOND_BONDED) return false
+            val ack = CompletableDeferred<Int>()
+            pending = ack
+            try {
+                if (sendNotify(device, type, payload)) {
+                    val status = withTimeoutOrNull(2500L) { ack.await() } ?: return false
+                    if (status == BluetoothGatt.GATT_SUCCESS) return true
+                }
+            } finally {
+                pending = null
+            }
+            delay(100)
+        }
+        return false
     }
 
     @Suppress("DEPRECATION")
     private fun sendNotify(device: BluetoothDevice, type: Int, payload: ByteArray): Boolean {
         val server = gattServer ?: return false
-        val service = server.getService(serviceForType(type)) ?: return false
+        val service = server.getService(dashService(type)) ?: return false
         val ch = service.getCharacteristic(BleVehicleProfile.NOTIFY_CHAR) ?: return false
-        ch.value = payload
-        return server.notifyCharacteristicChanged(device, ch, false)
+        return runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                server.notifyCharacteristicChanged(device, ch, false, payload) == BluetoothGatt.GATT_SUCCESS
+            } else {
+                ch.value = payload
+                server.notifyCharacteristicChanged(device, ch, false)
+            }
+        }.getOrDefault(false)
     }
 
     // ---------------------------------------------------------------- callbacks
@@ -173,6 +204,7 @@ class VehicleGattServerManager(
                 gattServer?.addService(buildService(next))
             } else if (uuid == BleVehicleProfile.VOICE_SERVICE) {
                 allServicesAdded = true
+                scope.launch { if (gattServer != null) onServicesReady() }
                 onLog("ALL ${serverChain.size} SERVICES HOSTED — dash can connect")
             }
         }
@@ -180,17 +212,19 @@ class VehicleGattServerManager(
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
             when (newState) {
                 BluetoothGatt.STATE_CONNECTED -> {
-                    client = device
-                    onConnectionChanged(device, true)
-                    onLog("vehicle connected: ${device.address}")
-                    // Flush anything queued while the dash was away (Ather's queue
-                    // behaves the same: payloads wait for the next connection).
-                    drainQueue()
+                    sizes.putIfAbsent(device, 23)
+                    onLog("Waiting for dash subscription")
                 }
                 BluetoothGatt.STATE_DISCONNECTED -> {
+                    sizes.remove(device)
                     if (client?.address == device.address) {
+                        val wasReady = subscriptions.ready(BleVehicleProfile.CALL_SERVICE)
                         client = null
-                        onConnectionChanged(device, false)
+                        subscriptions.clear()
+                        clearPending()
+                        pending?.cancel()
+                        notifyJob?.cancel()
+                        if (wasReady) scope.launch { onConnectionChanged(device, false) }
                         onLog("vehicle disconnected (status=$status)")
                     }
                 }
@@ -198,17 +232,60 @@ class VehicleGattServerManager(
         }
 
         override fun onMtuChanged(device: BluetoothDevice, mtu: Int) {
-            negotiatedMtu = mtu
+            if (mtu >= 23 && sizes.put(device, mtu) != mtu) {
+                scope.launch {
+                    if (client == device && subscriptions.ready(BleVehicleProfile.CALL_SERVICE)) onTransportReady()
+                }
+            }
             onLog("MTU negotiated: $mtu")
+        }
+
+        override fun onNotificationSent(device: BluetoothDevice, status: Int) {
+            if (device == client) pending?.complete(status)
+        }
+
+        override fun onDescriptorReadRequest(
+            device: BluetoothDevice, requestId: Int, offset: Int, descriptor: BluetoothGattDescriptor
+        ) {
+            val ch = descriptor.characteristic
+            val subscribed = device == client && ch.uuid == BleVehicleProfile.NOTIFY_CHAR &&
+                subscriptions.enabled(ch.service.uuid)
+            val value = if (subscribed) BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                else BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
+            if (offset !in 0..value.size) {
+                gattServer?.sendResponse(device, requestId, BluetoothGatt.GATT_INVALID_OFFSET, 0, null)
+            } else {
+                gattServer?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value.copyOfRange(offset, value.size))
+            }
         }
 
         override fun onDescriptorWriteRequest(
             device: BluetoothDevice, requestId: Int, descriptor: BluetoothGattDescriptor,
             preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray
         ) {
-            gattServer?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
-            if (descriptor.uuid == BleVehicleProfile.CCCD) {
-                onLog("vehicle subscribed to ${descriptor.characteristic?.uuid} of ${descriptor.characteristic?.service?.uuid}")
+            val ch = descriptor.characteristic
+            val service = ch?.service?.uuid
+            val enabled = value.contentEquals(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+            val valid = acceptDevice(device) && (client == null || device == client) && !preparedWrite && offset == 0 &&
+                descriptor.uuid == BleVehicleProfile.CCCD && service != null && service in serverChain &&
+                (enabled || value.contentEquals(BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE))
+            if (responseNeeded) gattServer?.sendResponse(device, requestId,
+                if (valid) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED, offset, null)
+            if (!valid || ch.uuid != BleVehicleProfile.NOTIFY_CHAR) return
+            if (client == null && enabled) client = device
+            if (!subscriptions.set(service, enabled)) return
+            onLog("Dash notifications: $service enabled=$enabled")
+            if (enabled && service == BleVehicleProfile.MEDIA_SERVICE) {
+                scope.launch {
+                    if (device == client && subscriptions.ready(service)) onMediaReady()
+                }
+            } else if (service == BleVehicleProfile.CALL_SERVICE) {
+                if (!enabled) clearPending()
+                scope.launch {
+                    if (device == client && subscriptions.ready(service) == enabled) {
+                        onConnectionChanged(device, enabled)
+                    }
+                }
             }
         }
 
@@ -216,20 +293,24 @@ class VehicleGattServerManager(
             device: BluetoothDevice, requestId: Int, characteristic: BluetoothGattCharacteristic,
             preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray
         ) {
-            gattServer?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
-            if (characteristic.uuid == BleVehicleProfile.COMMAND_CHAR && value.isNotEmpty()) {
-                onLog("command from vehicle: ${value[0].toInt() and 0xFF}")
-                onCommand(value[0].toInt() and 0xFF, device)
+            val allowed = device == client && subscriptions.ready(BleVehicleProfile.CALL_SERVICE) &&
+                device.bondState == BluetoothDevice.BOND_BONDED && !preparedWrite && offset == 0
+            if (responseNeeded) gattServer?.sendResponse(device, requestId,
+                if (allowed) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_WRITE_NOT_PERMITTED, offset, null)
+            if (!allowed) return
+            val cmd = dashCommand(characteristic.uuid, value) ?: return
+            scope.launch {
+                if (device == client && subscriptions.ready(BleVehicleProfile.CALL_SERVICE)) onCommand(cmd, device)
             }
         }
 
         override fun onCharacteristicReadRequest(
             device: BluetoothDevice, requestId: Int, offset: Int, characteristic: BluetoothGattCharacteristic
         ) {
-            // Minimal static read response (Ather serves identity info here).
+            // Name shown to a peer inspecting the service.
             val response = JsonObject().apply {
-                addProperty("name", "athermate-sim")
-                addProperty("profile", "athermate/1.0")
+                addProperty("name", "ScootKite")
+                addProperty("profile", "scootkite/1.0")
             }.toString().toByteArray(Charsets.UTF_8)
             if (offset > response.size) {
                 gattServer?.sendResponse(device, requestId, BluetoothGatt.GATT_INVALID_OFFSET, 0, null)

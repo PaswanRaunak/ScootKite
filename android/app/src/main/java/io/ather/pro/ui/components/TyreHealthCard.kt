@@ -1,6 +1,7 @@
 package io.ather.pro.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,7 +37,7 @@ fun TyreHealthCard(
     val rearLow = tpms.rearPressurePsi?.let { it < VehicleAlertEvaluator.TPMS_LOW_PSI } == true
     val warning = frontLow || rearLow
 
-    Card(
+    io.ather.pro.ui.theme.GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
@@ -50,10 +51,7 @@ fun TyreHealthCard(
                         "Rear ${formatPsi(it)}${if (rearLow) " low" else ""}"
                     } ?: "Rear unavailable")
                 }
-            },
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
-        shape = RoundedCornerShape(20.dp),
-        border = if (warning) BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.55f)) else null
+            }.then(if (warning) Modifier.border(1.dp, colorScheme.error, MaterialTheme.shapes.large) else Modifier)
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(

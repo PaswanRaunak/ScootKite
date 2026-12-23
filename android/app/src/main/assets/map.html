@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Athr+ Scooter Map</title>
+  <title>ScootKite Map</title>
   <!-- Bundled Leaflet + rotate — CDN misses left heading-up broken / inverted. -->
   <link rel="stylesheet" href="leaflet/leaflet.css" />
   <style>
@@ -16,8 +16,8 @@
     html, body {
       width: 100%;
       height: 100%;
-      background-color: #0B0D0F;
-      color: #F3F0EA;
+      background-color: #0E1111;
+      color: #F3F7F5;
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
@@ -35,14 +35,14 @@
       inset: 0;
       width: 100%;
       height: 100%;
-      background-color: #0B0D0F;
+      background-color: #101513;
     }
     .leaflet-container {
-      background-color: #0B0D0F !important;
+      background-color: #101513 !important;
     }
     /* Dark zoom control */
     .leaflet-control-zoom {
-      border: 1px solid #2C3338 !important;
+      border: 1px solid #404C47 !important;
       border-radius: 10px !important;
       overflow: hidden;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7) !important;
@@ -50,9 +50,9 @@
       margin-left: 10px !important;
     }
     .leaflet-control-zoom a {
-      background-color: #15191D !important;
-      color: #F3F0EA !important;
-      border-bottom: 1px solid #2C3338 !important;
+      background-color: #191D1D !important;
+      color: #F3F7F5 !important;
+      border-bottom: 1px solid #404C47 !important;
       width: 36px !important;
       height: 36px !important;
       line-height: 36px !important;
@@ -62,8 +62,8 @@
       transition: background 0.2s ease, color 0.2s ease;
     }
     .leaflet-control-zoom a:hover, .leaflet-control-zoom a:active {
-      background-color: #242B30 !important;
-      color: #00E676 !important;
+      background-color: #263A33 !important;
+      color: #13AD7C !important;
     }
     .leaflet-control-zoom a:last-child {
       border-bottom: none !important;
@@ -71,13 +71,13 @@
     /* Dark attribution */
     .leaflet-control-attribution {
       background: rgba(11, 13, 15, 0.85) !important;
-      color: #98A0A5 !important;
+      color: #B6C3BE !important;
       font-size: 8px !important;
       padding: 2px 6px !important;
       border-radius: 4px;
     }
     .leaflet-control-attribution a {
-      color: #98A0A5 !important;
+      color: #B6C3BE !important;
       text-decoration: none;
     }
     /* Apply a modest theme once to the pane, not a separate high-contrast GPU
@@ -89,12 +89,34 @@
       filter: grayscale(1) invert(1) sepia(1) saturate(2) hue-rotate(115deg);
     }
     body[data-theme="day"], body[data-theme="day"] #map,
-    body[data-theme="day"] .leaflet-container { background: #e8e8e0 !important; }
+    body[data-theme="day"] .leaflet-container { background: #E5ECE8 !important; }
     .leaflet-tile { backface-visibility: hidden; }
+    body {
+      --glass: rgba(24, 34, 30, .84);
+      --edge: rgba(219, 245, 231, .32);
+      --ink: #F3F7F5;
+    }
+    body[data-theme="day"] {
+      --glass: rgba(250, 253, 251, .86);
+      --edge: rgba(255, 255, 255, .96);
+      --ink: #111E1A;
+    }
+    body[data-theme="day"] .leaflet-control-zoom a {
+      background-color: var(--glass) !important;
+      color: var(--ink) !important;
+      border-color: #c4d1ca !important;
+    }
+    #north-ring, #camera-status, #tile-status, #empty-status {
+      background: var(--glass);
+      border: 1px solid var(--edge);
+      box-shadow: 0 3px 12px rgba(16, 44, 34, .14);
+      backdrop-filter: blur(14px) saturate(1.3);
+      color: var(--ink);
+    }
     #north-ring {
       position: absolute; top: 12px; left: 12px; width: 54px; height: 54px;
-      z-index: 900; pointer-events: none; background: rgba(21,25,29,.75);
-      border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 50%;
+      z-index: 900; pointer-events: none;
+      border-radius: 50%;
       transform-origin: center;
     }
     #north-ring span {
@@ -104,14 +126,13 @@
     }
     #camera-status, #tile-status {
       position: absolute; left: 50%; transform: translateX(-50%); z-index: 950;
-      border-radius: 14px; padding: 6px 10px; border: 1px solid #627074;
-      background: rgba(21, 25, 29, 0.92); color: #f3f0ea; font-size: 11px;
+      border-radius: 24px; padding: 9px 12px; font-size: 12px; font-weight: 500;
       max-width: 65%; text-align: center;
     }
     #camera-status { bottom: 14px; min-height: 44px; }
-    #empty-status { position: absolute; top: 42%; left: 10%; width: 80%; text-align: center; z-index: 920; padding: 12px; border-radius: 12px; background: rgba(21,25,29,.9); pointer-events: none; }
+    #empty-status { position: absolute; top: 42%; left: 8%; width: 68%; font-size: 14px; text-align: center; z-index: 920; padding: 12px; border-radius: 20px; pointer-events: none; }
     @media (prefers-reduced-motion: reduce) { .ather-marker-pulse, .phone-marker-pulse { animation: none; } }
-    #tile-status { top: 35px; }
+    #tile-status { top: 16px; left: auto; right: 10px; transform: none; min-height: 44px; }
     [hidden] { display: none !important; }
 
     /* Ather Vehicle Marker (Glowing Round Dot with Pulse) */
@@ -126,17 +147,17 @@
     .ather-marker-core {
       width: 14px;
       height: 14px;
-      background-color: #00E676;
+      background-color: #13AD7C;
       border: 2.5px solid #FFFFFF;
       border-radius: 50%;
-      box-shadow: 0 0 12px rgba(0, 230, 118, 0.95);
+      box-shadow: 0 0 12px rgba(19, 173, 124, 0.95);
       position: absolute;
       z-index: 2;
     }
     .ather-marker-pulse {
       width: 32px;
       height: 32px;
-      background-color: rgba(0, 230, 118, 0.4);
+      background-color: rgba(19, 173, 124, 0.4);
       border-radius: 50%;
       position: absolute;
       animation: ather-pulse 2s ease-out infinite;
@@ -172,14 +193,14 @@
       height: 0;
       border-left: 8px solid transparent;
       border-right: 8px solid transparent;
-      border-bottom: 20px solid #00B0FF;
-      filter: drop-shadow(0 0 8px rgba(0, 176, 255, 0.9));
+      border-bottom: 20px solid var(--ink);
+      filter: drop-shadow(0 0 8px rgba(59, 83, 73, 0.9));
       transform: translateY(-2px);
     }
     .phone-marker-pulse {
       width: 34px;
       height: 34px;
-      background-color: rgba(0, 176, 255, 0.35);
+      background-color: rgba(59, 83, 73, 0.35);
       border-radius: 50%;
       position: absolute;
       animation: phone-pulse 2.2s ease-out infinite;
@@ -207,7 +228,7 @@
     <div id="north-ring" aria-hidden="true"><span>N</span></div>
     <button id="camera-status" type="button" aria-label="Follow current location">Heading up</button>
     <div id="empty-status" role="status">Waiting for a location…</div>
-    <button id="tile-status" type="button" hidden>Map tiles unavailable · Retry</button>
+    <button id="tile-status" type="button" hidden>Retry loading map</button>
   </div>
   <script src="leaflet/leaflet.js"></script>
   <script src="leaflet/leaflet-rotate.umd.min.js"></script>

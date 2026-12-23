@@ -31,7 +31,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import kotlin.math.hypot
 
 /** Accent shared by charging visuals: dashboard pill, edge glow, notification tint. */
-val ChargingGlow = Color(0xFF34D399)
+val ChargingGlow = Color(0xFF56DBA5)
 
 /**
  * Charging glow that traces a card edge: a breathing halo plus — while the scooter
@@ -55,7 +55,7 @@ fun Modifier.chargingEdge(
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val animate = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED) &&
         ValueAnimator.areAnimatorsEnabled()
-    if (!animate) return Modifier
+    if (!animate) return this
     val transition = rememberInfiniteTransition(label = "Charging edge")
     val sweep by transition.animateFloat(0f, 1f,
         infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "Comet")

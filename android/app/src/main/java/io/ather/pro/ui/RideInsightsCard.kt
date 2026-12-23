@@ -5,10 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.ather.pro.domain.analytics.RideInsights
 import io.ather.pro.domain.model.TripRecord
 import io.ather.pro.ui.components.number
@@ -55,27 +50,12 @@ fun RideInsightsCard(
     }
     val windowLabel = if (window == RideInsights.Window.WEEK) "week" else "month"
 
-    Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+    io.ather.pro.ui.theme.GlassCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("RIDE INSIGHTS", style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant, letterSpacing = 1.4.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = window == RideInsights.Window.WEEK,
-                        onClick = { windowName = RideInsights.Window.WEEK.name },
-                        label = { Text("This week", style = MaterialTheme.typography.labelMedium) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.primaryContainer,
-                            selectedLabelColor = colors.onPrimaryContainer))
-                    FilterChip(selected = window == RideInsights.Window.MONTH,
-                        onClick = { windowName = RideInsights.Window.MONTH.name },
-                        label = { Text("This month", style = MaterialTheme.typography.labelMedium) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.primaryContainer,
-                            selectedLabelColor = colors.onPrimaryContainer))
-                }
-            }
+            io.ather.pro.ui.theme.GlassSegments(
+                listOf(RideInsights.Window.WEEK, RideInsights.Window.MONTH),
+                window, { if (it == RideInsights.Window.WEEK) "This week" else "This month" }
+            ) { windowName = it.name }
 
             if (summary.rideCount == 0) {
                 Text("No rides yet this $windowLabel. Trips appear here after your scooter reports them.",
@@ -103,8 +83,8 @@ fun RideInsightsCard(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("BEST EFFICIENCY RIDE", style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant, letterSpacing = 1.sp)
+                            Text("Most efficient ride", style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant)
                             Text("${number(best, 1)} Wh/km", style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Medium)
                         }

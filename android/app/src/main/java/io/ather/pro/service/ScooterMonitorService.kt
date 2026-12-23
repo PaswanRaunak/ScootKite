@@ -113,7 +113,7 @@ class ScooterMonitorService : Service() {
             return
         }
         val lock = cutoffWakeLock ?: getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AtherMate:ChargeCutoff")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ScootKite:ChargeCutoff")
             .apply { setReferenceCounted(false) }.also { cutoffWakeLock = it }
         val now = SystemClock.elapsedRealtime()
         if (!lock.isHeld || now - wakeLockRenewedAt >= 60_000L) {

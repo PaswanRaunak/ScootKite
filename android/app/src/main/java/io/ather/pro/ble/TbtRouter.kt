@@ -33,7 +33,7 @@ object TbtRouter {
                 val conn = url.openConnection() as HttpURLConnection
                 conn.connectTimeout = 6000
                 conn.readTimeout = 8000
-                conn.setRequestProperty("User-Agent", "AtherMate/1.3")
+                conn.setRequestProperty("User-Agent", "ScootKite/1.3")
                 val body = conn.inputStream.use { it.readBytes().decodeToString() }
                 conn.disconnect()
                 parse(body)

@@ -1,9 +1,7 @@
 package io.ather.pro.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,21 +9,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.ElectricalServices
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.outlined.BatteryStd
 import io.ather.pro.domain.charging.ChargeLimitController
 import io.ather.pro.domain.charging.ChargingControl
 import io.ather.pro.domain.model.ConnectionStatus
@@ -36,7 +29,6 @@ import io.ather.pro.domain.range.RangeEstimator
 import io.ather.pro.ui.visuals.ChargingGlow
 import io.ather.pro.ui.visuals.chargingEdge
 import io.ather.pro.ui.theme.GlassCard
-import io.ather.pro.ui.theme.glassSurface
 import io.ather.pro.ui.theme.themeGlassSurface
 import kotlinx.coroutines.delay
 import java.text.DateFormat
@@ -67,15 +59,15 @@ fun FreshnessLabel(state: ScooterDashboardState, modifier: Modifier = Modifier) 
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         // Apple: pulse communicates "working" — steady dot means settled/live.
         io.ather.pro.ui.motion.StatusDot(
-            color = if (fresh) ChargingGlow else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (fresh) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             pulsing = !fresh && state.connection != ConnectionStatus.DISCONNECTED)
         Text(text, style = MaterialTheme.typography.bodySmall,
-            color = if (fresh) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+            color = if (fresh) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-fun EnergySummaryCard(state: ScooterDashboardState, limit: ChargeLimitController.Snapshot, accountName: String) {
+fun EnergySummaryCard(state: ScooterDashboardState, limit: ChargeLimitController.Snapshot) {
     val context = LocalContext.current
     val drawing = ScooterArtwork.drawing(state.modelForRange, state.settings.artworkColour ?: state.vehicleProfile?.colour)
     val drawingId = drawing?.let { context.resources.getIdentifier(it.drawable, "drawable", context.packageName) } ?: 0
@@ -92,123 +84,85 @@ fun EnergySummaryCard(state: ScooterDashboardState, limit: ChargeLimitController
     val colors = MaterialTheme.colorScheme
     val accent = colors.primary
     val muted = colors.onSurfaceVariant
-    val chargeAccent = if (colors.surface.luminance() > 0.5f) Color(0xFF059669) else ChargingGlow
+    val chargeAccent = if (colors.surface.luminance() > 0.5f) colors.secondary else ChargingGlow
     val status = when {
         charging && fresh -> "Charging"
         charging -> "Charging · saved"
         ChargingControl.isPaused(state.telemetry) -> "Paused"
         plugged -> "Charger connected"
         soc == null -> "Waiting for data"
+        !fresh -> "Last known status"
         else -> friendlyStatus(state.telemetry?.chargingStatus) ?: "Ready to ride"
     }
-    val shape = RoundedCornerShape(28.dp)
-    BoxWithConstraints(Modifier.fillMaxWidth()
-        .clip(shape)
-        .glassSurface(shape, fillTop = Color.White.copy(alpha = 0.5f), fillBottom = Color.White.copy(alpha = 0.35f), borderColor = Color.White.copy(alpha = 0.6f), topHighlight = Color.White)
-        .chargingEdge(fresh && plugged, shape, chargeAccent, flowing = charging)) {
-        if (charging && fresh) {
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                listOf(chargeAccent.copy(alpha = 0.10f), Color.Transparent))))
-        }
-        val wide = maxWidth >= 540.dp
-        val narrow = maxWidth < 340.dp
-        Column(Modifier.padding(if (narrow) 18.dp else 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (supplied != null) {
-                        Text(accountName, color = colors.onSurface, style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(if (state.vehicleProfile != null)
-                            "${state.modelForRange.displayName} · ${supplied.colourLabel}"
-                            else "Confirming vehicle details…",
-                            color = muted, style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Text("YOUR ENERGY", color = muted, style = MaterialTheme.typography.labelSmall,
-                            letterSpacing = 1.8.sp)
-                        Text(state.vehicleProfile?.displayName ?: "My scooter",
-                            color = colors.onSurface, style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                Surface(color = colors.surfaceContainerHigh, shape = RoundedCornerShape(12.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
-                    Icon(Icons.Outlined.BatteryStd, null, Modifier.padding(10.dp).size(18.dp), tint = accent)
-                }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(color = if (fresh && plugged) chargeAccent.copy(alpha = 0.1f) else colors.surfaceContainerHigh,
-                        shape = RoundedCornerShape(50)) {
-                        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (charging) Icon(Icons.Default.Bolt, null, Modifier.size(14.dp),
-                                tint = if (fresh) chargeAccent else muted)
-                            else if (plugged) Icon(Icons.Filled.ElectricalServices, null, Modifier.size(14.dp),
-                                tint = if (fresh) chargeAccent else muted)
-                            Text(status, style = MaterialTheme.typography.labelMedium,
-                                color = if (fresh && plugged) chargeAccent else muted,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val shape = MaterialTheme.shapes.extraLarge
+    GlassCard(Modifier.fillMaxWidth().chargingEdge(fresh && plugged, shape, chargeAccent, flowing = charging),
+        shape = shape) {
+        Column(Modifier.fillMaxWidth()) {
+            if (supplied != null) {
+                Box(Modifier.fillMaxWidth()) {
+                    io.ather.pro.ui.visuals.ScooterStudio(
+                        Modifier.widthIn(max = 530.dp).fillMaxWidth().aspectRatio(1.5f).align(Alignment.Center),
+                        drawingId, "${state.modelForRange.displayName}, ${supplied.colourLabel}",
+                        useScene = state.settings.artworkColour == null
+                    )
+                    Row(Modifier.padding(12.dp).themeGlassSurface(CircleShape)
+                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (fresh && !charging) {
+                            Box(Modifier.padding(end = 2.dp).size(7.dp).background(colors.primary, CircleShape))
                         }
-                    }
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(number(soc), color = colors.onSurface, fontSize = if (narrow) 52.sp else 64.sp,
-                            lineHeight = if (narrow) 56.sp else 68.sp,
-                            fontWeight = FontWeight.SemiBold, letterSpacing = (-2).sp, maxLines = 1)
-                        if (soc != null) Text("%", Modifier.padding(start = 2.dp, bottom = 7.dp),
-                            fontSize = 26.sp, color = muted, fontWeight = FontWeight.Medium)
-                    }
-                    soc?.let { level ->
-                        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(colors.outlineVariant)) {
-                            Box(Modifier.fillMaxWidth(fraction = (level / 100.0).toFloat()).fillMaxHeight()
-                                .clip(RoundedCornerShape(50)).background(if (plugged) chargeAccent else accent))
-                        }
-                    }
-                    Text(soc?.let { "${number(it, 2)}% reported" } ?: "Battery unavailable",
-                        color = muted, style = MaterialTheme.typography.bodySmall)
-                    if (charging && fresh) {
-                        state.telemetry?.timeToFullChargeMin?.takeIf { it > 0.0 }?.let { minutes ->
-                            Text("Full in about ${minutes.roundToInt()} min",
-                                color = chargeAccent, style = MaterialTheme.typography.labelMedium)
-                        }
+                        if (charging) Icon(Icons.Default.Bolt, null, Modifier.size(15.dp), tint = chargeAccent)
+                        Text(status, style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                if (supplied != null) {
-                    Image(painter = painterResource(drawingId),
-                        contentDescription = "${state.modelForRange.displayName}, ${supplied.colourLabel}",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(if (wide) 220.dp else if (narrow) 132.dp else 176.dp,
-                            if (wide) 124.dp else if (narrow) 76.dp else 100.dp))
-                } else {
-                    EnergyBatteryVisual(soc, charging, fresh, limit.percent.takeIf { limit.enabled },
-                        Modifier.size(if (wide) 208.dp else if (narrow) 128.dp else 156.dp))
-                }
+            } else {
+                EnergyBatteryVisual(soc, charging, fresh, limit.percent.takeIf { limit.enabled },
+                    Modifier.align(Alignment.CenterHorizontally).size(142.dp))
             }
-            HorizontalDivider(color = colors.outlineVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                HeroStat("RANGE", Modifier.weight(1.1f)) {
-                    Text("${number(range)} km", color = colors.onSurface,
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
-                }
-                HeroStat("ODOMETER", Modifier.weight(1f)) {
-                    val odo = state.telemetry?.odoKm?.takeIf { it > 0.0 }
-                    Text(if (odo != null) "${number(odo, 0)} km" else "—", color = colors.onSurface,
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium, maxLines = 1)
-                }
-                HeroStat("CHARGE LIMIT", Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        if (limit.enabled) Box(Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(colors.tertiary))
-                        Text(if (limit.enabled) "${limit.percent}%" else "Off",
-                            color = if (limit.enabled) colors.tertiary else muted,
-                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 13.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val readingStyle = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f)
+                    MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HeroStat("Battery", Modifier.weight(1f)) {
+                        Text(if (soc != null) "${number(soc)}%" else "—",
+                            style = readingStyle, maxLines = 1)
+                    }
+                    VerticalDivider(Modifier.height(46.dp).align(Alignment.CenterVertically),
+                        color = colors.outlineVariant.copy(alpha = .74f))
+                    HeroStat("Range", Modifier.weight(1.1f)) {
+                        Text("${number(range)} km", style = readingStyle, maxLines = 1)
                     }
                 }
-            }
-            if (limit.enabled && limit.armed && limit.status == ChargeLimitController.Status.MONITORING) {
-                limit.estimate?.let { estimate ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Default.Schedule, null, Modifier.size(14.dp), tint = muted)
-                        Text("Est. pause ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(estimate.stopAtMs))} · Approximate",
-                            style = MaterialTheme.typography.bodySmall, color = muted)
+                if (soc != null) {
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(colors.outlineVariant)) {
+                        val start = if (soc <= 15.0) colors.error else accent
+                        val end = if (soc <= 15.0) colors.tertiary else ChargingGlow
+                        Box(Modifier.fillMaxWidth((soc / 100.0).toFloat()).fillMaxHeight().clip(CircleShape)
+                            .background(Brush.horizontalGradient(listOf(start, end))))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val odo = state.telemetry?.odoKm?.takeIf { it >= 0 }
+                    Text(if (odo == null) "Odometer unavailable" else "${number(odo)} km total",
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = muted)
+                    Text(if (limit.enabled) "Limit ${limit.percent}%" else "No charge limit",
+                        style = MaterialTheme.typography.bodySmall, color = muted)
+                }
+                if (charging && fresh) {
+                    state.telemetry?.timeToFullChargeMin?.takeIf { it > 0.0 }?.let { minutes ->
+                        Text("Full in about ${minutes.roundToInt()} min",
+                            color = chargeAccent, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (limit.enabled && limit.armed && limit.status == ChargeLimitController.Status.MONITORING) {
+                    limit.estimate?.let { estimate ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Default.Schedule, null, Modifier.size(14.dp), tint = muted)
+                            Text("Est. pause ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(estimate.stopAtMs))} · Approximate",
+                                style = MaterialTheme.typography.bodySmall, color = muted)
+                        }
                     }
                 }
             }
@@ -222,49 +176,32 @@ fun ModeRangeCard(state: ScooterDashboardState) {
     val ranges = RangeEstimator.modes(state.telemetry, state.modelForRange, learned)
     val colors = MaterialTheme.colorScheme
     GlassCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val soc = state.telemetry?.batterySoc?.takeIf { it.isFinite() && it in 0.0..100.0 }
-            Text(soc?.let { "Range at ${number(it)}% battery" } ?: "Range by ride mode",
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Range by ride mode", style = MaterialTheme.typography.titleMedium)
             if (learned != null) {
-                Text("Adjusted to your riding — ${number(learned.whPerKm, 1)} Wh/km observed over ${number(learned.observedKm, 0)} km in ${learned.windowDays} days.",
+                Text("Based on your rides, ${number(learned.whPerKm, 1)} Wh/km observed over ${number(learned.observedKm, 0)} km in ${learned.windowDays} days.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (ranges.isEmpty()) Text("Mode ranges appear when reported by your scooter.", style = MaterialTheme.typography.bodySmall)
-            ranges.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    pair.forEach { mode ->
-                        ModeTile(mode, Modifier.weight(1f))
+            val longest = ranges.maxOfOrNull { it.km ?: 0.0 }?.coerceAtLeast(1.0) ?: 1.0
+            ranges.forEach { mode ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.weight(.9f), verticalAlignment = Alignment.CenterVertically) {
+                        if (mode.active) Icon(Icons.Default.Bolt, "Current mode", Modifier.size(16.dp), tint = colors.primary)
+                        Text(mode.name, style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (mode.active) FontWeight.Bold else FontWeight.Normal)
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    Box(Modifier.weight(1.2f).height(7.dp).clip(CircleShape).background(colors.outlineVariant.copy(alpha = .5f))) {
+                        Box(Modifier.fillMaxWidth(((mode.km ?: 0.0) / longest).toFloat().coerceIn(0f, 1f))
+                            .fillMaxHeight().clip(CircleShape)
+                            .background(if (mode.active) colors.primary else colors.onSurfaceVariant.copy(alpha = .66f)))
+                    }
+                    Text("${number(mode.km)} km", style = MaterialTheme.typography.titleSmall)
                 }
             }
-            Text("Estimated remaining kilometres. Changes with riding conditions.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun ModeTile(mode: io.ather.pro.domain.range.RideModeRange, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val active = mode.active
-    Surface(modifier, shape = RoundedCornerShape(16.dp),
-        color = if (active) colors.primaryContainer else colors.surfaceContainerHigh,
-        border = if (active) androidx.compose.foundation.BorderStroke(1.5.dp, colors.primary) else null) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (active) Icon(Icons.Default.Bolt, null, Modifier.size(13.dp), tint = colors.primary)
-                Text(mode.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant)
-            }
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(number(mode.km), color = colors.onSurface, style = MaterialTheme.typography.titleLarge)
-                Text(" km", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
-            }
-            if (active) Text("CURRENT", style = MaterialTheme.typography.labelSmall,
-                color = colors.primary, letterSpacing = 1.2.sp)
+            if (ranges.isNotEmpty()) Text("Estimates vary with riding conditions.",
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
 }
@@ -273,7 +210,7 @@ private fun ModeTile(mode: io.ather.pro.domain.range.RideModeRange, modifier: Mo
 private fun HeroStat(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+            style = MaterialTheme.typography.labelSmall)
         content()
     }
 }
@@ -304,8 +241,8 @@ fun ChargeEstimateCard(state: ScooterDashboardState, target: Int) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("CHARGE TO $target%", style = MaterialTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant, letterSpacing = 1.sp)
+                        Text("Charge to $target%", style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant)
                         Text("${number(soc)}% reported", style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold)
                     }

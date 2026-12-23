@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.ather.pro.domain.charging.ChargingSessionHistory
 import io.ather.pro.domain.model.ChargingSessionRecord
 import io.ather.pro.ui.components.number
@@ -60,22 +57,22 @@ fun ChargingHistoryCard(
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("CHARGING HISTORY", style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant, letterSpacing = 1.4.sp)
+                Text("Charging history", style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurfaceVariant)
                 if (sessions.isNotEmpty()) {
                     TextButton(onClick = { showClearDialog = true }) { Text("Clear") }
                 }
             }
 
             if (sessions.isEmpty()) {
-                Text("Every completed charge lands here — start and end battery %, duration, energy and cost at your tariff.",
+                Text("After a charge, you’ll see the battery change, duration, energy and cost here.",
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             } else {
                 thisMonth?.let { month ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Column {
-                            Text("THIS MONTH", style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant, letterSpacing = 1.sp)
+                            Text("This month", style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant)
                             Text("₹${number(month.costInr, 2)}", style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.SemiBold, color = colors.primary)
                         }

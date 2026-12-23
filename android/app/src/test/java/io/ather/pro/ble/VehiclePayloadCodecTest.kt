@@ -25,17 +25,20 @@ class VehiclePayloadCodecTest {
         val json = JsonParser.parseString(String(bytes, Charsets.UTF_8)).asJsonObject
         assertEquals(3, json["t"].asInt)
         assertEquals("v", json["data"].asJsonObject["k"].asString)
-        assertEquals(2, json.keySet().size)
+        assertTrue(json["currentTime"].asLong > 0L)
+        assertEquals(3, json.keySet().size)
     }
 
     @Test
     fun connectionHandshakeFields() {
-        val data = roundTrip(VehiclePayloadCodec.connection("Pixel 8", "Google", "Android 15", "athermate/1.0"))
+        val data = roundTrip(VehiclePayloadCodec.connection("Pixel 8", "Google", 35, false))
         assertEquals("Pixel 8", data["btName"].asString)
         assertEquals("Google", data["modelName"].asString)
-        assertEquals("Android 15", data["os"].asString)
-        assertEquals("athermate/1.0", data["libVersion"].asString)
-        assertEquals(2, data["smsPermission"].asInt)
+        assertTrue(data["os"].asJsonPrimitive.isNumber)
+        assertEquals(35, data["os"].asInt)
+        assertEquals(0, data["libVersion"].asInt)
+        assertEquals(0, data["smsPermission"].asInt)
+        assertEquals(1, roundTrip(VehiclePayloadCodec.connection("Ather", "Phone", 35, true))["smsPermission"].asInt)
     }
 
     @Test
@@ -43,15 +46,18 @@ class VehiclePayloadCodecTest {
         val data = roundTrip(VehiclePayloadCodec.phoneCall("Mom", 1, true))
         assertEquals("Mom", data["callerName"].asString)
         assertEquals(1, data["state"].asInt)
-        assertTrue(data["whatsapp"].asBoolean)
+        assertTrue(data["isWhatsapp"].asBoolean)
     }
 
     @Test
     fun mediaUsesShortKeys() {
-        val data = roundTrip(VehiclePayloadCodec.media("Track", "Artist", "playing", 42, 210))
+        val data = roundTrip(VehiclePayloadCodec.media("Track", "Artist", true, 42, 210))
         assertEquals("Track", data["t"].asString)
         assertEquals("Artist", data["st"].asString)
-        assertEquals("playing", data["state"].asString)
+        assertTrue(data["state"].asJsonPrimitive.isNumber)
+        assertEquals(0, data["state"].asInt)
+        assertEquals(1, roundTrip(VehiclePayloadCodec.media("Track", "", false, 0, 1))["state"].asInt)
+        assertEquals(-1, roundTrip(VehiclePayloadCodec.media("", "", false, 0, 0))["state"].asInt)
         assertEquals(42, data["elapsedTime"].asInt)
         assertEquals(210, data["trackTime"].asInt)
     }
@@ -61,7 +67,50 @@ class VehiclePayloadCodecTest {
         val data = roundTrip(VehiclePayloadCodec.whatsapp("Mom", "Ride safe!", true))
         assertEquals("Mom", data["f"].asString)
         assertEquals("Ride safe!", data["m"].asString)
-        assertTrue(data["g"].asBoolean)
+        assertTrue(data["isG"].asBoolean)
+    }
+
+    @Test fun unicodeMessagesStayInOneValidAttValue() {
+        val bytes = VehiclePayloadCodec.whatsapp("Rider", "नमस्ते 🛵".repeat(200), true)
+        val fitted = requireNotNull(VehiclePayloadCodec.fit(bytes, 185))
+        assertTrue(fitted.size <= 182)
+        assertTrue(fitted.decodeToString(throwOnInvalidSequence = true).isNotEmpty())
+        val data = roundTrip(fitted)
+        assertTrue(data["m"].asString.isNotEmpty())
+        assertTrue(data["isG"].asBoolean)
+        assertNull(VehiclePayloadCodec.fit(bytes, 23))
+        assertTrue(requireNotNull(VehiclePayloadCodec.fit(bytes, 517)).size <= 500)
+    }
+
+    @Test fun automaticSetupWaitsForTransportAndStopsAtFirstSuccess() = kotlinx.coroutines.runBlocking {
+        val waits = mutableListOf<Long>()
+        var attempts = 0
+        assertTrue(deliverDashIdentity(wait = { waits.add(it) }) { ++attempts == 2 })
+        assertEquals(listOf(700L, 1200L), waits)
+        assertEquals(2, attempts)
+    }
+
+    @Test fun failedSetupDoesNotReportReady() = kotlinx.coroutines.runBlocking {
+        var attempts = 0
+        assertTrue(!deliverDashIdentity(wait = {}) { attempts++; false })
+        assertEquals(3, attempts)
+    }
+
+    @Test fun dashMessagesUseTheirOwnCharacteristics() {
+        assertEquals(BleVehicleProfile.CALL_SERVICE, dashService(BleVehicleProfile.PAYLOAD_CONNECTION))
+        assertEquals(BleVehicleProfile.CALL_SERVICE, dashService(BleVehicleProfile.PAYLOAD_PHONE_CALL))
+        assertEquals(BleVehicleProfile.MEDIA_SERVICE, dashService(BleVehicleProfile.PAYLOAD_MEDIA))
+        assertEquals(BleVehicleProfile.SOCIAL_SERVICE, dashService(BleVehicleProfile.PAYLOAD_WHATSAPP))
+        assertEquals(BleVehicleProfile.TBT_SERVICE, dashService(BleVehicleProfile.PAYLOAD_TBT))
+    }
+
+    @Test fun initialIdleCallbackDoesNotEraseAnAlreadyRingingCaller() {
+        val call = DashCall()
+        call.identify("Mira", "")
+        call.update(0)
+        assertEquals("Mira", roundTrip(call.update(1))["callerName"].asString)
+        call.update(0)
+        assertEquals("", roundTrip(call.update(1))["callerName"].asString)
     }
 
     @Test

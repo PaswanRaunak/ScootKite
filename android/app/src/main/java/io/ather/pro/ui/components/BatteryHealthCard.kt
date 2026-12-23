@@ -16,7 +16,7 @@ fun BatteryHealthCard(dashboard: ScooterDashboardState) {
     val health = remember(dashboard.reportedSohPercentage, dashboard.recentTrips, capacity) {
         EstimatedBatteryHealth.resolve(dashboard.reportedSohPercentage, dashboard.recentTrips, capacity)
     }
-    Card(Modifier.fillMaxWidth()) {
+    io.ather.pro.ui.theme.GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Battery health · SoH", style = MaterialTheme.typography.titleMedium)
             when (health) {

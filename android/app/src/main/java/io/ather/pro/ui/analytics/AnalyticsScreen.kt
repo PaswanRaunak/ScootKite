@@ -1,6 +1,5 @@
 package io.ather.pro.ui.analytics
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,10 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import io.ather.pro.ui.theme.glassBackdrop
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,13 +54,13 @@ fun AnalyticsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colorScheme.background)
+            .glassBackdrop()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            text = "ANALYTICS",
+            text = "Analytics",
             color = colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall
         )
@@ -105,17 +102,15 @@ private fun TotalsCard(
     sourceLabel: String
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
-        shape = RoundedCornerShape(16.dp)
+    io.ather.pro.ui.theme.GlassCard(
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "RIDE TOTALS",
+                text = "Ride totals",
                 color = colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -161,17 +156,15 @@ fun ScorecardCard(
     onRetry: (() -> Unit)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
-        shape = RoundedCornerShape(16.dp)
+    io.ather.pro.ui.theme.GlassCard(
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "ATHER TRUE HEALTH SCORECARD",
+                text = "Vehicle health",
                 color = colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -280,7 +273,7 @@ private fun ScorecardBody(report: VehicleHealthReport) {
     if (report.components.isNotEmpty()) {
         HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.3f))
         Text(
-            text = "COMPONENTS",
+            text = "Components",
             color = colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall
         )
@@ -321,7 +314,7 @@ private fun ScorecardBody(report: VehicleHealthReport) {
     report.resale?.let { resale ->
         HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.3f))
         Text(
-            text = "RESALE ESTIMATE",
+            text = "Resale estimate",
             color = colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall
         )
@@ -363,7 +356,7 @@ private fun ScorecardBody(report: VehicleHealthReport) {
 private fun Metric(label: String, value: String) {
     Column {
         Text(
-            text = label.uppercase(Locale.US),
+            text = label,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
         )

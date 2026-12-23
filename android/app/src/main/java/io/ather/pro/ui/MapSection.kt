@@ -31,8 +31,6 @@ import android.widget.Toast
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +43,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import io.ather.pro.ui.theme.themeGlassSurface
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -55,9 +54,6 @@ import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -84,7 +80,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -113,9 +108,10 @@ fun MapSection(
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapPreferences = remember { context.getSharedPreferences("ather_map_preferences", Context.MODE_PRIVATE) }
     val mapThemes = listOf("night" to "Night", "day" to "Day", "neon" to "Neon")
-    var mapTheme by remember {
-        mutableStateOf(mapPreferences.getString("theme", "night")
-            ?.takeIf { name -> mapThemes.any { it.first == name } } ?: "night")
+    val defaultMap = if (io.ather.pro.ui.theme.darkGlass) "night" else "day"
+    var mapTheme by remember(defaultMap) {
+        mutableStateOf(mapPreferences.getString("theme", defaultMap)
+            ?.takeIf { name -> mapThemes.any { it.first == name } } ?: defaultMap)
     }
     var mapMode by remember {
         mutableStateOf(mapPreferences.getString("mode", "heading")
@@ -573,68 +569,22 @@ fun MapSection(
         }
     }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
-        shape = RoundedCornerShape(22.dp)
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            // Top Bar: Navigation Header + Mode Switch (Tactical Map vs Radar HUD)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Explore,
-                        contentDescription = null,
-                        modifier = Modifier.size(17.dp),
-                        tint = colorScheme.secondary
-                    )
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        text = "SCOOTER LOCATION",
-                        color = colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
-
-                Surface(
-                    color = colorScheme.secondary.copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = if (mapMode == "heading") "HEADING UP" else "NORTH UP",
-                        color = colorScheme.secondary,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp
-                        ),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
+    io.ather.pro.ui.theme.GlassCard(modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            io.ather.pro.ui.theme.GlassSegments(
+                mapThemes.map { it.first }, mapTheme, { key -> mapThemes.first { it.first == key }.second }
+            ) { id ->
+                mapTheme = id
+                mapPreferences.edit().putString("theme", id).apply()
             }
-
-            Spacer(Modifier.height(8.dp))
-
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                mapThemes.forEach { (id, label) ->
-                    FilterChip(selected = mapTheme == id, onClick = {
-                        mapTheme = id
-                        mapPreferences.edit().putString("theme", id).apply()
-                    }, label = { Text(label) })
-                }
+            Spacer(Modifier.height(10.dp))
+            io.ather.pro.ui.theme.GlassSegments(
+                listOf("heading", "north"), mapMode, { if (it == "heading") "Heading up" else "North up" }
+            ) { id ->
+                mapMode = id
+                mapPreferences.edit().putString("mode", id).apply()
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("heading" to "Heading up", "north" to "North up").forEach { (id, label) ->
-                    FilterChip(selected = mapMode == id, onClick = {
-                        mapMode = id
-                        mapPreferences.edit().putString("mode", id).apply()
-                    }, label = { Text(label) })
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 androidx.compose.material3.TextButton(onClick = {
                     webViewInstance?.evaluateJavascript("window.followScooter();", null)
                 }, enabled = hasScooterFix) { Text("Scooter") }
@@ -643,7 +593,6 @@ fun MapSection(
                 }) { Text("Show both") }
             }
 
-            // 1. Full-Width Edge-to-Edge Circular Minimap (Utilizes all available width without wasted space)
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth(),
@@ -676,8 +625,9 @@ fun MapSection(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = colorScheme.surface.copy(alpha = 0.90f),
-                        shadowElevation = 4.dp
+                        modifier = Modifier.themeGlassSurface(CircleShape),
+                        color = androidx.compose.ui.graphics.Color.Transparent,
+                        contentColor = colorScheme.onSurface
                     ) {
                         IconButton(
                             onClick = {
@@ -696,8 +646,9 @@ fun MapSection(
 
                     Surface(
                         shape = CircleShape,
-                        color = colorScheme.surface.copy(alpha = 0.90f),
-                        shadowElevation = 4.dp
+                        modifier = Modifier.themeGlassSurface(CircleShape),
+                        color = androidx.compose.ui.graphics.Color.Transparent,
+                        contentColor = colorScheme.onSurface
                     ) {
                         IconButton(
                             onClick = {
@@ -716,8 +667,9 @@ fun MapSection(
 
                     Surface(
                         shape = CircleShape,
-                        color = colorScheme.surface.copy(alpha = 0.90f),
-                        shadowElevation = 4.dp
+                        modifier = Modifier.themeGlassSurface(CircleShape),
+                        color = androidx.compose.ui.graphics.Color.Transparent,
+                        contentColor = colorScheme.onSurface
                     ) {
                         IconButton(
                             onClick = {
@@ -736,8 +688,9 @@ fun MapSection(
 
                     Surface(
                         shape = CircleShape,
-                        color = colorScheme.surface.copy(alpha = 0.90f),
-                        shadowElevation = 4.dp
+                        modifier = Modifier.themeGlassSurface(CircleShape),
+                        color = androidx.compose.ui.graphics.Color.Transparent,
+                        contentColor = colorScheme.onSurface
                     ) {
                         IconButton(
                             onClick = { recalibrateToken += 1 },
@@ -835,7 +788,7 @@ fun MapSection(
                     Spacer(Modifier.width(6.dp))
                     Column {
                         Text(
-                            text = "SCOOTER",
+                            text = "Scooter",
                             color = colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold)
                         )
@@ -861,7 +814,7 @@ fun MapSection(
                     Spacer(Modifier.width(6.dp))
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = "YOUR PHONE",
+                            text = "Your phone",
                             color = colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold)
                         )

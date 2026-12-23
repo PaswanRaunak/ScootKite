@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,14 +54,12 @@ fun ConnectivityMetaCard(
     val colorScheme = MaterialTheme.colorScheme
     val description = rows.joinToString(separator = ". ") { "${it.first}: ${it.second}" }
 
-    Card(
+    io.ather.pro.ui.theme.GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
                 contentDescription = "Vehicle connectivity. $description"
-            },
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
-        shape = RoundedCornerShape(20.dp)
+            }
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(

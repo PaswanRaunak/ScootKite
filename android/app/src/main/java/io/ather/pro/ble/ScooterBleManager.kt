@@ -67,7 +67,7 @@ class ScooterBleManager(private val context: Context) {
     private fun update(transform: (BleUiState) -> BleUiState) { _state.value = transform(_state.value) }
 
     private fun log(message: String) {
-        Log.d("AtherMateBLE", message)
+        Log.d("ScootKiteBLE", message)
         val stamp = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
         update { it.copy(logs = (it.logs + "$stamp  $message").takeLast(200)) }
     }

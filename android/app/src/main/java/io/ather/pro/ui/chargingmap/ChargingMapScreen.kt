@@ -320,11 +320,7 @@ fun ChargingMapScreen(
                 }
             }
             is ChargingMapLoadState.Error -> {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = AtherCard),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
+                io.ather.pro.ui.theme.GlassCard(Modifier.fillMaxWidth()) {
                     Column(
                         Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -381,11 +377,7 @@ fun ChargingMapScreen(
 
 @Composable
 private fun WalletCard(state: ChargingMapLoadState<WalletSnapshot>) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = AtherCard),
-        shape = RoundedCornerShape(14.dp),
-    ) {
+    io.ather.pro.ui.theme.GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Wallet", color = AtherTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             when (state) {
@@ -499,11 +491,7 @@ private fun ChargerListRow(
 
 @Composable
 private fun ChargerDetailsCard(charger: ChargerLocation) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = AtherCard),
-        shape = RoundedCornerShape(14.dp),
-    ) {
+    io.ather.pro.ui.theme.GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 charger.name ?: "Charger details",

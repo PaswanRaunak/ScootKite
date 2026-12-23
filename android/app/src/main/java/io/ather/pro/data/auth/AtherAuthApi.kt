@@ -63,7 +63,7 @@ class AtherAuthApi(
     /**
      * New-protocol OTP request (13.6.0, api/v2/req/8h91): PKCE challenge + medium
      * object + X-Firebase-AppCheck header when a token source is wired. Returns
-     * failure with the server message — the ViewModel maps 1013/1014 walls.
+     * a typed failure when verification is rejected.
      */
     fun requestOtpV2(
         phone: String,
@@ -160,32 +160,7 @@ class AtherAuthApi(
             }
 
             override fun onResponse(call: Call, response: Response) {
-                response.use {
-                    val body = it.body?.string().orEmpty()
-                    if (!it.isSuccessful) {
-                        val code = runCatching {
-                            gson.fromJson(body, JsonObject::class.java)?.get("errorCode")?.asInt
-                        }.getOrNull()
-                        val message = runCatching {
-                            gson.fromJson(body, JsonObject::class.java)
-                                ?.text("message", "error", "msg")
-                        }.getOrNull() ?: "HTTP ${it.code}"
-                        val tagged = when (code) {
-                            1013 -> "$message [appcheck:missing]"
-                            1014 -> "$message [appcheck:invalid]"
-                            else -> message
-                        }
-                        callback(Result.failure(IOException(tagged)))
-                        return
-                    }
-                    val root = runCatching {
-                        gson.fromJson(body, JsonObject::class.java)
-                    }.getOrElse { error ->
-                        callback(Result.failure(IOException("Invalid response body")))
-                        return
-                    }
-                    callback(Result.success(root))
-                }
+                callback(response.readSignInResult())
             }
         })
     }

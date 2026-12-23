@@ -145,7 +145,7 @@
     const positions = [phone.getLatLng(), scooter.getLatLng()];
     if (!guidance) {
       guidance = L.polyline(positions, {
-        color: '#00B0FF', weight: 2, dashArray: '6, 6', opacity: 0.8, interactive: false
+        color: 'var(--ink)', weight: 2, dashArray: '6, 6', opacity: 0.8, interactive: false
       }).addTo(map);
     } else guidance.setLatLngs(positions);
   }
@@ -168,7 +168,7 @@
       });
       scooter = L.marker(position, { icon, zIndexOffset: 1000, interactive: false }).addTo(map);
     } else scooter.setLatLng(position);
-    scooterAccuracy = accuracyCircle(scooterAccuracy, position, accuracy, '#00E676');
+    scooterAccuracy = accuracyCircle(scooterAccuracy, position, accuracy, '#13AD7C');
     updateGuidance();
     if (followTarget === 'scooter' || (!phone && followTarget)) followPosition(scooter);
     updateOrientation();
@@ -186,7 +186,7 @@
       });
       phone = L.marker(position, { icon, zIndexOffset: 1100, interactive: false }).addTo(map);
     } else phone.setLatLng(position);
-    phoneAccuracy = accuracyCircle(phoneAccuracy, position, accuracy, '#00B0FF');
+    phoneAccuracy = accuracyCircle(phoneAccuracy, position, accuracy, 'var(--ink)');
     updateGuidance();
     updateOrientation();
     if (followTarget === 'phone') followPosition(phone);

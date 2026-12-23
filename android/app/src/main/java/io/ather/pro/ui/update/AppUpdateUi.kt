@@ -23,7 +23,7 @@ fun AppUpdateBanner(state: AppUpdateState, onOpen: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "AtherMate ${release.versionName} available",
+                "ScootKite ${release.versionName} available",
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
@@ -36,12 +36,12 @@ fun AppUpdateBanner(state: AppUpdateState, onOpen: () -> Unit) {
 
 @Composable
 fun AppUpdateCard(state: AppUpdateState, onCheck: () -> Unit, onOpen: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    io.ather.pro.ui.theme.GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("App updates", style = MaterialTheme.typography.titleMedium)
-            Text(state.release?.let { "AtherMate ${it.versionName} available" } ?: "Installed · ${BuildConfig.VERSION_NAME}",
+            Text(state.release?.let { "ScootKite ${it.versionName} available" } ?: "Installed · ${BuildConfig.VERSION_NAME}",
                 color = if (state.release != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-            Text("Checks on opening the app and daily in the background. New releases appear here and in notifications.",
+            Text("ScootKite checks for updates when you open it and once a day in the background.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (state.checking) LinearProgressIndicator(Modifier.fillMaxWidth())
             else if (state.release == null && state.lastCheckedAt != 0L && state.error == null) {
@@ -71,19 +71,19 @@ fun AppUpdateDialog(
     val release = state.release ?: return
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("AtherMate ${release.versionName}") },
+        title = { Text("ScootKite ${release.versionName}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("${BuildConfig.VERSION_NAME} → ${release.versionName}", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary)
-                Text(release.notes.ifBlank { "A new version of AtherMate is available." }, style = MaterialTheme.typography.bodyMedium)
+                Text(release.notes.ifBlank { "A new version of ScootKite is available." }, style = MaterialTheme.typography.bodyMedium)
                 Text("Your sign-in and app data stay on this phone.", style = MaterialTheme.typography.bodySmall)
                 when {
                     state.downloading -> {
                         LinearProgressIndicator(progress = { state.downloadProgress }, modifier = Modifier.fillMaxWidth())
                         Text("Downloading · ${(state.downloadProgress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
                     }
-                    state.readyToInstall && !canInstall -> Text("Allow AtherMate to install app updates in Android settings, then return and tap Install.",
+                    state.readyToInstall && !canInstall -> Text("Allow ScootKite to install app updates in Android settings, then return and tap Install.",
                         style = MaterialTheme.typography.bodySmall)
                     state.readyToInstall -> Text("Download verified. Android will ask you to confirm installation.", style = MaterialTheme.typography.bodySmall)
                     else -> Text("Download · ${"%.1f".format(release.apkSize / 1_048_576.0)} MB", style = MaterialTheme.typography.labelMedium)

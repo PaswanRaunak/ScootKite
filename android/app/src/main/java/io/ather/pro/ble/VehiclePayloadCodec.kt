@@ -21,6 +21,7 @@ object VehiclePayloadCodec {
         val envelope = JsonObject()
         envelope.addProperty("t", type)
         envelope.add("data", data)
+        envelope.addProperty("currentTime", System.currentTimeMillis())
         return envelope.toString().toByteArray(Charsets.UTF_8)
     }
 
@@ -29,18 +30,39 @@ object VehiclePayloadCodec {
         Payload(obj.get("t").asInt, obj.getAsJsonObject("data") ?: JsonObject())
     }.getOrNull()
 
+    /** One ATT value must contain a complete JSON document. Shorten text, never split UTF-8. */
+    internal fun fit(bytes: ByteArray, mtu: Int): ByteArray? {
+        val limit = minOf(mtu - 3, BleVehicleProfile.MAX_PAYLOAD_BYTES)
+        if (bytes.size <= limit) return bytes
+        val envelope = runCatching { JsonParser.parseString(bytes.decodeToString()).asJsonObject }.getOrNull()
+            ?: return null
+        val data = envelope["data"]?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val fields = listOf("m", "st", "t", "f", "callerName", "message", "instruction", "modelName", "btName")
+        var result = bytes
+        while (result.size > limit) {
+            val key = fields.filter { data[it]?.isJsonPrimitive == true && data[it].asJsonPrimitive.isString }
+                .maxByOrNull { data[it].asString.length } ?: return null
+            val old = data[key].asString
+            if (old.length <= 1) return null
+            val end = (old.length - maxOf(1, (result.size - limit) / 4)).coerceAtLeast(1)
+            data.addProperty(key, old.take(end).dropLastWhile { it.isHighSurrogate() })
+            result = envelope.toString().toByteArray()
+        }
+        return result
+    }
+
     // ---- Typed helpers for the payloads the phone pushes to the dash -----------------
 
     /** t=0 — handshake sent right after subscribe, mirrors ConnectionModel fields. */
-    fun connection(btName: String, model: String, os: String, libVersion: String): ByteArray =
+    fun connection(btName: String, model: String, os: Int, smsAllowed: Boolean): ByteArray =
         encode(
             BleVehicleProfile.PAYLOAD_CONNECTION,
             JsonObject().apply {
                 addProperty("btName", btName)
                 addProperty("modelName", model)
                 addProperty("os", os)
-                addProperty("libVersion", libVersion)
-                addProperty("smsPermission", 2)
+                addProperty("libVersion", 0)
+                addProperty("smsPermission", if (smsAllowed) 1 else 0)
             }
         )
 
@@ -51,31 +73,32 @@ object VehiclePayloadCodec {
             JsonObject().apply {
                 addProperty("callerName", callerName)
                 addProperty("state", state)
-                addProperty("whatsapp", whatsapp)
+                addProperty("isWhatsapp", whatsapp)
             }
         )
 
     /** t=2 — now playing. */
-    fun media(track: String, artist: String, state: String, elapsedSec: Int, trackTimeSec: Int): ByteArray =
+    fun media(track: String, artist: String, playing: Boolean, elapsedSec: Int, trackTimeSec: Int): ByteArray =
         encode(
             BleVehicleProfile.PAYLOAD_MEDIA,
             JsonObject().apply {
                 addProperty("t", track)
                 addProperty("st", artist)
-                addProperty("state", state)
+                // The dash encodes the available action (pause=0, play=1).
+                addProperty("state", when { track.isBlank() -> -1; playing -> 0; else -> 1 })
                 addProperty("elapsedTime", elapsedSec)
                 addProperty("trackTime", trackTimeSec)
             }
         )
 
-    /** t=4 — WhatsApp-style message preview (f=from, m=message, g=group). */
+    /** t=4 — WhatsApp-style message preview (f=from, m=message, isG=group). */
     fun whatsapp(from: String, message: String, group: Boolean): ByteArray =
         encode(
             BleVehicleProfile.PAYLOAD_WHATSAPP,
             JsonObject().apply {
                 addProperty("f", from)
                 addProperty("m", message)
-                addProperty("g", group)
+                addProperty("isG", group)
             }
         )
 

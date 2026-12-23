@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "athr-plus"
+rootProject.name = "ScootKite"
 include(":app")

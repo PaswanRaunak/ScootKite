@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 val AtherTypography = Typography(
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
-        fontSize = 30.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp),
+        fontSize = 32.sp, lineHeight = 37.sp, letterSpacing = (-0.85).sp),
     headlineSmall = TextStyle(
         fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp, lineHeight = 29.sp, letterSpacing = (-0.4).sp),
@@ -29,7 +29,7 @@ val AtherTypography = Typography(
         fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.2).sp),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.1.sp),
+        fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = (-0.2).sp),
     titleSmall = TextStyle(
         fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
@@ -39,15 +39,14 @@ val AtherTypography = Typography(
         fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp,
         letterSpacing = 0.1.sp),
     bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif, fontSize = 12.sp, lineHeight = 17.sp,
-        letterSpacing = 0.2.sp),
+        fontFamily = FontFamily.SansSerif, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
     labelLarge = TextStyle(
         fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.2.sp),
+        fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = (-0.1).sp),
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium,
         fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium,
-        fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.5.sp)
+        fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp)
 )

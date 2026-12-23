@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,7 +36,7 @@ internal fun ProjectSupportCard() {
     val upiName = BuildConfig.SUPPORT_UPI_NAME
     if (upiId.isBlank()) return
     var message by remember { mutableStateOf<String?>(null) }
-    Card(Modifier.fillMaxWidth()) {
+    io.ather.pro.ui.theme.GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Support the project", style = MaterialTheme.typography.titleMedium)
             Text("If you find the app useful, consider supporting the project.",
@@ -52,7 +51,7 @@ internal fun ProjectSupportCard() {
                 val uri = Uri.Builder().scheme("upi").authority("pay")
                     .appendQueryParameter("pa", upiId)
                     .apply { if (upiName.isNotBlank()) appendQueryParameter("pn", upiName) }
-                    .appendQueryParameter("tn", "Support AtherMate")
+                    .appendQueryParameter("tn", "Support ScootKite")
                     .appendQueryParameter("cu", "INR")
                     .build()
                 val intent = Intent(Intent.ACTION_VIEW, uri)
@@ -71,7 +70,7 @@ internal fun ProjectSupportCard() {
             }, modifier = Modifier.fillMaxWidth()) { Text("Support via UPI") }
             TextButton(onClick = {
                 context.getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("AtherMate support UPI", upiId))
+                    .setPrimaryClip(ClipData.newPlainText("ScootKite support UPI", upiId))
                 message = "UPI ID copied"
             }) { Text("Copy UPI ID") }
             message?.let {

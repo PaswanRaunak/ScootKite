@@ -17,6 +17,13 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.dp
+import io.ather.pro.ui.bluetooth.BluetoothScreen
+import io.ather.pro.ui.theme.glassBackdrop
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -24,6 +31,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,15 +74,7 @@ class MainActivity : ComponentActivity() {
         BleViewModel.Factory(appContainer.ble)
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        openUpdates = intent.getBooleanExtra(GithubAppUpdateRepository.OPEN_UPDATES, false)
-        handleVehiclePairingLink(intent)
-        handleSharedLocation(intent)
-        enableEdgeToEdge()
-
-        ChargingNotificationManager.getInstance(applicationContext).createNotificationChannels()
-
+    private fun requestDashboardPermissions() {
         val permissionsToRequest = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION
@@ -89,6 +89,16 @@ class MainActivity : ComponentActivity() {
         if (ungranted.isNotEmpty()) {
             permissionLauncher.launch(ungranted.toTypedArray())
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        openUpdates = intent.getBooleanExtra(GithubAppUpdateRepository.OPEN_UPDATES, false)
+        handleVehiclePairingLink(intent)
+        handleSharedLocation(intent)
+        enableEdgeToEdge()
+
+        ChargingNotificationManager.getInstance(applicationContext).createNotificationChannels()
 
         setContent {
             AtherProTheme {
@@ -105,6 +115,7 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     if (authState.step != AuthStep.READY || authState.session?.isComplete != true) {
+                        var bluetoothOnly by rememberSaveable { mutableStateOf(false) }
                         Column(
                             Modifier
                                 .fillMaxSize()
@@ -115,9 +126,36 @@ class MainActivity : ComponentActivity() {
                                 )
                         ) {
                             AppUpdateBanner(appUpdate) { openUpdates = true }
-                            Box(Modifier.weight(1f)) {
+                            if (bluetoothOnly) {
+                                val backToLogin = {
+                                    bleViewModel.stopScan()
+                                    bluetoothOnly = false
+                                }
+                                BackHandler(onBack = backToLogin)
+                                Column(Modifier.weight(1f).fillMaxWidth().glassBackdrop()) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Text("Bluetooth", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                        TextButton(onClick = backToLogin) { Text("Back to sign-in") }
+                                    }
+                                    Text("Pair nearby. Cloud features require sign-in.",
+                                        Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.bodyMedium)
+                                    BluetoothScreen(
+                                        state = ble,
+                                        vehicleLink = appContainer.vehicleLink,
+                                        onScan = bleViewModel::startScan,
+                                        onStopScan = bleViewModel::stopScan,
+                                        onConnect = bleViewModel::connect,
+                                        onDisconnect = bleViewModel::disconnect,
+                                        onClearLogs = bleViewModel::clearLogs,
+                                        onRefreshAdapterState = bleViewModel::refreshAdapterState
+                                    )
+                                }
+                            } else {
                                 AuthScreen(
                                     state = authState,
+                                    onBluetooth = { bluetoothOnly = true },
                                     expiredSession = expiredSession,
                                     onPhoneChanged = authViewModel::onPhoneChanged,
                                     onCountryChanged = authViewModel::onCountryChanged,
@@ -132,6 +170,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     } else {
+                        LaunchedEffect(Unit) { requestDashboardPermissions() }
                         AtherAppShell(
                             updateState = appUpdate,
                             onCheckUpdate = { updateViewModel.check() },

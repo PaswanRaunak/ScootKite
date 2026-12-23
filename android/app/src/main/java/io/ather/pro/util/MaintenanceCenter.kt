@@ -77,7 +77,7 @@ class MaintenanceCenter private constructor(context: Context) {
                 NOTIFICATION_ID_SERVICE,
                 if (service.dueNow) "Service due — ${overdueKm} km overdue"
                 else "Service due in ${service.kmRemaining!!.roundToInt()} km",
-                "Ather recommends a check every ${MaintenancePolicy.SERVICE_INTERVAL_KM.toInt()} km. Open AtherMate and tap Mark serviced when done."
+                "Ather recommends a check every ${MaintenancePolicy.SERVICE_INTERVAL_KM.toInt()} km. Open ScootKite and tap Mark serviced when done."
             )
         }
 

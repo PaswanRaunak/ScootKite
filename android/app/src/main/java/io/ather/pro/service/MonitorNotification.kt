@@ -31,13 +31,13 @@ object MonitorNotification {
         val stop = PendingIntent.getService(context, 1, Intent(context, ScooterMonitorService::class.java).setAction("io.ather.pro.STOP_MONITORING"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val builder = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_charging)
-            .setContentTitle(if (charging) "AtherMate · Charging" else "AtherMate · Monitor")
+            .setContentTitle(if (charging) "ScootKite · Charging" else "ScootKite · Monitor")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
         if (charging) {
-            builder.setColor(0xFF34D399.toInt())
+            builder.setColor(0xFF008460.toInt())
             if (socPercent != null) builder.setProgress(100, socPercent.coerceIn(0, 100), false)
         }
         return builder.addAction(0, "Stop monitoring", stop).build()

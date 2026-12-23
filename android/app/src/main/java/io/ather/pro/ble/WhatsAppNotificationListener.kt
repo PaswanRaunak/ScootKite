@@ -1,6 +1,7 @@
 package io.ather.pro.ble
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.provider.Settings
@@ -19,43 +20,71 @@ import io.ather.pro.appContainer
  *                 like the real CallManager (state from TelephonyManager, name from the
  *                 call notification's android.callPerson last-10-digits or android.title)
  *
- * Needs one-time user grant: Settings → Notifications → App settings → AtherMate →
+ * Needs one-time user grant: Settings → Notifications → App settings → ScootKite →
  * Notification access.
  */
 class WhatsAppNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        activeListener = this
+        restoreCalls()
         // MediaBridge needs this component for MediaSessionManager.getActiveSessions.
         io.ather.pro.ble.MediaBridge.listenerComponent = ComponentName(this, javaClass)
+        MediaBridge.pollAndPush(applicationContext, force = true)
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        if (activeListener === this) activeListener = null
+        MediaBridge.listenerComponent = null
+        MediaBridge.pollAndPush(applicationContext, force = true)
+        MediaBridge.reset()
+        clearCallActions()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val n = sbn?.notification ?: return
+        val link = applicationContext.appContainer.vehicleLink
+        if (!link.feedsAllowed() || sbn.packageName == packageName) return
         var category = n.category
         if (category == null) n.publicVersion?.let { category = it.category }
 
         when (category) {
-            NotificationConstant_MSG -> handleMessage(sbn)
+            NotificationConstant_MSG -> if (sbn.packageName in WHATSAPP_PACKAGES) handleMessage(sbn)
+                else showAppAlert(sbn)
             NotificationConstant_CALL -> handleCall(sbn)
-            NotificationConstant_TRANSPORT -> MediaBridge.onTransportNotification(applicationContext, sbn)
+            NotificationConstant_TRANSPORT -> MediaBridge.pollAndPush(applicationContext)
+            else -> if (n.extras.containsKey("android.callPerson")) handleCall(sbn) else showAppAlert(sbn)
         }
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        val n = sbn?.notification ?: return
-        var category = n.category
-        if (category == null && sbn.packageName == "com.google.android.dialer") category = NotificationConstant_CALL
-        if (category == null) n.publicVersion?.let { category = it.category }
-        if (category != NotificationConstant_CALL) return
+    private fun showAppAlert(sbn: StatusBarNotification) {
+        val n = sbn.notification
+        if (sbn.isOngoing || !sbn.isClearable || n.visibility == Notification.VISIBILITY_SECRET ||
+            n.flags and Notification.FLAG_GROUP_SUMMARY != 0 || sbn.packageName in WHATSAPP_PACKAGES ||
+            !getSharedPreferences(BleVehicleProfile.PREFS_FILE, MODE_PRIVATE).getBoolean(APP_ALERTS, false)) return
+        val app = runCatching { packageManager.getApplicationLabel(
+            packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrNull() ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - (lastAlert[sbn.packageName] ?: -10_000L) < 5000) return
+        lastAlert[sbn.packageName] = now
+        applicationContext.appContainer.vehicleLink.sendAppAlert(app)
+    }
 
-        if (sbn.packageName in WHATSAPP_PACKAGES) {
-            // WhatsApp call ended → clear state on the dash.
-            runCatching { applicationContext.appContainer.vehicleLink }.getOrNull()
-                ?.onWhatsAppCallEnded()
-        } else {
-            runCatching { applicationContext.appContainer.vehicleLink }.getOrNull()
-                ?.onCallerNameCaptured("")
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        val key = sbn?.key ?: return
+        if (key == activeKey) {
+            activeKey = null
+            waCallActive = false
+            waCallActions = null
+            waIntents = null
+            applicationContext.appContainer.vehicleLink.onWhatsAppCallEnded()
+        } else if (key == dialerKey) {
+            dialerKey = null
+            dialerActions = null
+            dialerIntents = null
+            applicationContext.appContainer.vehicleLink.onCallerNameCaptured("")
         }
     }
 
@@ -74,8 +103,7 @@ class WhatsAppNotificationListener : NotificationListenerService() {
         val isGroup = conversationTitle != null ||
             extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-        val from = if (isGroup) (title ?: conversationTitle ?: "WhatsApp")
-                   else (title ?: conversationTitle ?: "WhatsApp")
+        val from = title ?: conversationTitle ?: "WhatsApp"
 
         val key = "${sbn.packageName}|$from|$text"
         val now = System.currentTimeMillis()
@@ -99,36 +127,63 @@ class WhatsAppNotificationListener : NotificationListenerService() {
         val vehicleLink = runCatching { applicationContext.appContainer.vehicleLink }.getOrNull() ?: return
         val extras = sbn.notification.extras
 
+        @Suppress("DEPRECATION")
+        val intents = CallIntents(extras.getParcelable("android.answerIntent"),
+            extras.getParcelable<PendingIntent>("android.declineIntent") ?: extras.getParcelable("android.hangUpIntent"))
+        @Suppress("DEPRECATION")
+        val person = if (android.os.Build.VERSION.SDK_INT >= 28)
+            extras.getParcelable<android.app.Person>("android.callPerson") else null
         if (sbn.packageName in WHATSAPP_PACKAGES) {
-            // WhatsApp call: ringing notification is posted first; the ongoing
-            // "on a call" one is isOngoing → treat as answered (offhook).
-            val name = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            waIntents = intents
+            activeKey = sbn.key
+            waCallActions = sbn.notification.actions
+            waCallActive = true
+            val name = person?.name?.toString()?.takeIf { it.isNotBlank() }
+                ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
                 ?: sbn.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
                 ?: "WhatsApp call"
-            val state = if (sbn.isOngoing) 2 else 1
+            val ringing = intents.answer != null || waCallActions?.any { isAnswer(it.title) } == true ||
+                extras.getInt("android.callType") == 1
+            val state = if (sbn.isOngoing && !ringing) 2 else 1
             vehicleLink.onWhatsAppCall(name, state)
             return
         }
 
-        // Dialer call notification → caller-name capture (real CallManager.parseData):
-        // android.callPerson URI's last 10 digits, else android.title.
-        val person = extras.getParcelable<android.app.Person>("android.callPerson")
-        var name = ""
-        val personUri: String? = person?.uri
-        if (personUri != null && personUri.length > 10) {
-            val digits = personUri.takeLast(10)
-            if (digits.length == 10 && digits.all { it.isDigit() }) name = digits
-        }
-        if (name.isBlank()) {
-            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-            if (!(title.equals("call", true) && android.os.Build.MANUFACTURER.equals("samsung", true))) {
-                name = title
-            }
-        }
-        if (name.isNotBlank()) vehicleLink.onCallerNameCaptured(name)
+        val dialer = getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage
+        if (sbn.packageName != dialer && sbn.packageName != "com.android.incallui" &&
+            sbn.packageName != "com.samsung.android.incallui") return
+        dialerIntents = intents
+        dialerKey = sbn.key
+        dialerActions = sbn.notification.actions
+        @Suppress("DEPRECATION")
+        val uri = person?.uri ?: extras.getStringArray(Notification.EXTRA_PEOPLE)?.firstOrNull { it.startsWith("tel:") }
+        val tel = uri?.takeIf { it.startsWith("tel:") }?.let { android.net.Uri.parse(it).schemeSpecificPart }.orEmpty()
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val name = person?.name?.toString()?.takeIf { it.isNotBlank() }
+            ?: title.takeUnless { it.isBlank() || it.equals("call", true) || it.equals("incoming call", true) }
+            ?: tel
+        if (name.isNotBlank()) vehicleLink.onCallerNameCaptured(name, tel)
     }
 
+    private data class CallIntents(val answer: PendingIntent?, val end: PendingIntent?)
+    private val lastAlert = mutableMapOf<String, Long>()
+
     companion object {
+        const val APP_ALERTS = "dash_app_name_alerts"
+        private var activeListener: WhatsAppNotificationListener? = null
+        private var waIntents: CallIntents? = null
+        private var dialerIntents: CallIntents? = null
+
+        /** Re-read only active calls after a bind or dash reconnect. Never replay old messages. */
+        internal fun restoreCalls() {
+            val listener = activeListener ?: return
+            if (!listener.applicationContext.appContainer.vehicleLink.feedsAllowed()) return
+            val current = runCatching { listener.activeNotifications }.getOrNull() ?: return
+            current.filter { it.notification.category == Notification.CATEGORY_CALL ||
+                it.notification.extras.containsKey("android.callPerson") }
+                .sortedBy { it.postTime }.forEach { listener.handleCall(it) }
+        }
+
         // Real NotificationConstant values.
         private const val NotificationConstant_MSG = "msg"
         private const val NotificationConstant_CALL = "call"
@@ -136,11 +191,39 @@ class WhatsAppNotificationListener : NotificationListenerService() {
 
         private val WHATSAPP_PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
         private val lastPosted = HashMap<String, Long>()
-        internal var waCallActions: Array<Notification.Action>? = null
-        /** True only while a WhatsApp call notification is actually up — prevents
-         *  stale actions from hijacking normal-call answers. */
+        private var activeKey: String? = null
+        private var dialerKey: String? = null
+        private var waCallActions: Array<Notification.Action>? = null
+        private var dialerActions: Array<Notification.Action>? = null
         @Volatile internal var waCallActive: Boolean = false
-        private val waCallActionsLock = Any()
+            private set
+
+        internal fun clearCallActions() {
+            activeKey = null
+            dialerKey = null
+            waIntents = null
+            dialerIntents = null
+            waCallActions = null
+            dialerActions = null
+            waCallActive = false
+        }
+
+        private fun isAnswer(title: CharSequence?): Boolean =
+            listOf("answer", "accept", "उत्तर", "जवाब").any { title?.contains(it, ignoreCase = true) == true }
+
+        internal fun dispatchCallAction(answer: Boolean): Boolean {
+            val intents = if (waCallActive) waIntents else dialerIntents
+            val callStyle = if (answer) intents?.answer else intents?.end
+            if (callStyle != null && runCatching { callStyle.send() }.isSuccess) return true
+            val actions = if (waCallActive) waCallActions else dialerActions
+            val action = actions?.firstOrNull {
+                if (answer) isAnswer(it.title)
+                else listOf("decline", "reject", "hang up", "end call", "अस्वीकार").any { word ->
+                    it.title?.contains(word, ignoreCase = true) == true
+                }
+            }?.actionIntent ?: return false
+            return runCatching { action.send() }.isSuccess
+        }
 
         /** True if the user granted this app notification-listener access. */
         fun hasAccess(context: Context): Boolean {

@@ -46,18 +46,16 @@ fun RiderCockpitCard(
     val vehicleState = dashboard.telemetry?.vehicleState?.replace('_', ' ')?.uppercase(Locale.US)
         ?: "UNKNOWN"
 
-    Card(
+    io.ather.pro.ui.theme.GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
                 contentDescription = cockpitContentDescription(observation, kmPerUnit, vehicleState)
-            },
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
-        shape = RoundedCornerShape(20.dp)
+            }
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(
-                text = "RIDER COCKPIT",
+                text = "Vehicle status",
                 color = colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall
             )

@@ -14,8 +14,7 @@ import kotlinx.coroutines.launch
 /**
  * Bonding state machine, a direct port of Ather's BeaconManager:
  * IDLE -> PAIRING -> WAITING_FOR_REQUEST -> PAIRED | FAILED, with the 7-second
- * timeout guard and automatic confirmation via setPairingConfirmation (the dash
- * has no UI to confirm pairing, so the phone accepts on its behalf).
+ * timeout guard. Android handles the user pairing confirmation.
  */
 class VehiclePairingManager(
     private val context: Context,
@@ -40,13 +39,12 @@ class VehiclePairingManager(
             if (intent.action != BluetoothDevice.ACTION_BOND_STATE_CHANGED) return
             @Suppress("DEPRECATION")
             val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
+            if (device.address != deviceToBond?.address) return
             val newState = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
             val prevState = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1)
             when (newState) {
                 BluetoothDevice.BOND_BONDING -> {
                     state = State.WaitingForRequest
-                    // Auto-accept — Ather BeaconManager.setPairingConfirmation(true).
-                    runCatching { device.setPairingConfirmation(true) }
                 }
                 BluetoothDevice.BOND_BONDED -> {
                     if (device.address == deviceToBond?.address) {
@@ -69,13 +67,17 @@ class VehiclePairingManager(
     }
 
     fun startPairing(device: BluetoothDevice) {
-        if (state is State.Pairing || state is State.WaitingForRequest || state is State.Paired) return
+        if (deviceToBond == device && (state is State.Pairing || state is State.WaitingForRequest)) return
+        cleanup()
         state = State.Pairing
         deviceToBond = device
         startTimeout()
         if (device.bondState != BluetoothDevice.BOND_BONDING && device.bondState != BluetoothDevice.BOND_BONDED) {
-            runCatching { device.createBond() }
-                .onFailure { fail("createBond threw: ${it.message}") }
+            if (!runCatching { device.createBond() }.getOrDefault(false)) fail("Could not start pairing")
+        } else if (device.bondState == BluetoothDevice.BOND_BONDED) {
+            cancelTimeout()
+            state = State.Paired
+            onPaired(device)
         }
     }
 
@@ -92,7 +94,7 @@ class VehiclePairingManager(
 
     private fun startTimeout() {
         timeoutJob?.cancel()
-        timeoutJob = scope.launch(Dispatchers.Default) {
+        timeoutJob = scope.launch(Dispatchers.Main.immediate) {
             delay(BleVehicleProfile.PAIRING_TIMEOUT_MS)
             if (state is State.WaitingForRequest || state is State.Pairing) {
                 fail("pairing timed out after ${BleVehicleProfile.PAIRING_TIMEOUT_MS / 1000} s")

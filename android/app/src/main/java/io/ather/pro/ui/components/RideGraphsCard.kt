@@ -3,9 +3,7 @@ package io.ather.pro.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,18 +42,18 @@ fun RideGraphsCard(dashboard: ScooterDashboardState) {
     val currentFrame by rememberUpdatedState(frame)
     val displayed = selected ?: frame.points.lastOrNull()
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
-    Card(Modifier.fillMaxWidth()) {
+    io.ather.pro.ui.theme.GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Ride graphs", style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RideMetric.entries.forEach { option ->
-                    FilterChip(selected = metric == option, onClick = { metric = option; frozen = null; selected = null }, label = { Text(option.label) })
-                }
+            io.ather.pro.ui.theme.GlassSegments(RideMetric.entries, metric, { it.label }) {
+                metric = it
+                frozen = null
+                selected = null
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TimeWindow.entries.forEach { option ->
-                    FilterChip(selected = window == option, onClick = { window = option; frozen = null; selected = null }, label = { Text(option.label) })
-                }
+            io.ather.pro.ui.theme.GlassSegments(TimeWindow.entries, window, { it.label }) {
+                window = it
+                frozen = null
+                selected = null
             }
             Text("${number(displayed?.value, 1)} ${metric.unit}" + (displayed?.let { " · ${timeFormat.format(Date(it.timestamp))}" } ?: ""),
                 style = MaterialTheme.typography.titleLarge, color = colors.primary)

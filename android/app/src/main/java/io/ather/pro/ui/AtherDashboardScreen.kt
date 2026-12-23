@@ -2,14 +2,15 @@ package io.ather.pro.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.ather.pro.domain.charging.ChargeLimitController
 import io.ather.pro.domain.model.ScooterDashboardState
 import io.ather.pro.ui.components.*
@@ -19,29 +20,32 @@ import io.ather.pro.ui.components.*
 fun AtherDashboardScreen(
     dashboard: ScooterDashboardState,
     chargeLimit: ChargeLimitController.Snapshot,
-    accountName: String,
     onOpenCharging: () -> Unit,
     onOpenMap: () -> Unit,
     onClearTrips: () -> Unit
 ) {
     var details by rememberSaveable { mutableStateOf(false) }
-    LazyColumn(contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { FreshnessLabel(dashboard) }
+    LazyColumn(contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         dashboard.errorMessage?.let { error ->
             item { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                 Text(error, Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall)
             } }
         }
-        item { EnergySummaryCard(dashboard, chargeLimit, accountName) }
+        item { EnergySummaryCard(dashboard, chargeLimit) }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 io.ather.pro.ui.motion.FilledActionButton(onClick = onOpenCharging, modifier = Modifier.weight(1f)) {
-                    Text(if (chargeLimit.enabled) "Limit ${chargeLimit.percent}%" else "Manage charging")
+                    Icon(Icons.Outlined.Bolt, null, Modifier.size(19.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Charge")
                 }
-                io.ather.pro.ui.motion.OutlinedActionButton(onClick = onOpenMap, modifier = Modifier.weight(1f)) { Text("Find scooter") }
+                io.ather.pro.ui.motion.TonalActionButton(onClick = onOpenMap, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Outlined.Place, null, Modifier.size(19.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Locate")
+                }
             }
         }
-        item { SectionLabel("Ride modes") }
         item { ModeRangeCard(dashboard) }
         item { SectionLabel("Insights") }
         item { RideInsightsCard(trips = dashboard.recentTrips,
@@ -56,7 +60,7 @@ fun AtherDashboardScreen(
             item { BatteryHealthCard(dashboard) }
             item { SectionLabel("Trips") }
             item {
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                io.ather.pro.ui.theme.GlassCard(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column { Text("Odometer", style = MaterialTheme.typography.labelMedium)
                             Text("${number(dashboard.telemetry?.odoKm, 1)} km", style = MaterialTheme.typography.titleLarge
@@ -78,10 +82,8 @@ fun AtherDashboardScreen(
     }
 }
 
-/** Small editorial overline above a dashboard section. */
 @Composable
 internal fun SectionLabel(text: String) {
-    Text(text.uppercase(), modifier = Modifier.padding(start = 6.dp),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.4.sp)
+    Text(text, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+        style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
 }

@@ -9,9 +9,10 @@ import io.ather.pro.data.auth.AuthStep
 import io.ather.pro.data.auth.AuthUiState
 import io.ather.pro.data.auth.AtherAuthApi
 import io.ather.pro.data.auth.DiscoveredScooter
-import io.ather.pro.data.auth.PhoneNumbers
 import io.ather.pro.data.auth.JwtExpiry
 import io.ather.pro.data.auth.LoginPkce
+import io.ather.pro.data.auth.OtpError
+import io.ather.pro.data.auth.PhoneNumbers
 import io.ather.pro.data.auth.SecureSessionStore
 import io.ather.pro.data.repository.AtherRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,14 +35,7 @@ class AuthViewModel(
             sessionStore.session.collect { session ->
                 if (session?.isComplete == true) {
                     repository.applyCredentials(session.token, session.vehicleUuid)
-                    _ui.update {
-                        it.copy(
-                            step = AuthStep.READY,
-                            session = session,
-                            isLoading = false,
-                            errorMessage = null
-                        )
-                    }
+                    _ui.value = readyState(session)
                     maybeProactiveRefresh(session)
                 } else if (session != null && session.canRefresh) {
                     // Loaded from disk already expired but refreshable — renew via 6h71
@@ -50,7 +44,7 @@ class AuthViewModel(
                 } else if (session == null && _ui.value.step == AuthStep.READY) {
                     repository.clearCredentials()
                     _ui.update {
-                        AuthUiState(step = AuthStep.PHONE, phone = it.phone, countryCode = it.countryCode)
+                        it.startOver().copy(errorMessage = "Your session ended. Sign in again to reconnect.")
                     }
                 }
             }
@@ -68,24 +62,24 @@ class AuthViewModel(
     }
 
     fun onPhoneChanged(value: String) {
-        if (_ui.value.isLoading) return
+        if (_ui.value.isLoading || _ui.value.step != AuthStep.PHONE) return
         val input = value.filter { it in '0'..'9' || it == '+' || it == ' ' || it == '-' || it == '(' || it == ')' }.take(32)
         _ui.update { state ->
             val international = if (input.trim().startsWith("+")) PhoneNumbers.normalize(input, state.countryCode) else null
             state.copy(phone = international?.national ?: input,
-                countryCode = international?.region ?: state.countryCode, errorMessage = null)
+                countryCode = international?.region ?: state.countryCode, errorMessage = null, otpError = null)
         }
     }
 
     fun onCountryChanged(region: String) {
         if (_ui.value.isLoading || _ui.value.step != AuthStep.PHONE) return
         if (PhoneNumbers.countries.none { it.region == region }) return
-        _ui.update { it.copy(countryCode = region, errorMessage = null) }
+        _ui.update { it.copy(countryCode = region, errorMessage = null, otpError = null) }
     }
 
     fun onOtpChanged(value: String) {
-        if (_ui.value.isLoading) return
-        _ui.update { it.copy(otp = value.filter { ch -> ch in '0'..'9' }.take(8), errorMessage = null) }
+        if (_ui.value.isLoading || _ui.value.step != AuthStep.OTP) return
+        _ui.update { it.copy(otp = value.filter { ch -> ch in '0'..'9' }.take(8), errorMessage = null, otpError = null) }
     }
 
     fun requestOtp() {
@@ -94,28 +88,19 @@ class AuthViewModel(
         if (current.step == AuthStep.OTP && System.currentTimeMillis() < current.resendAvailableAtMillis) return
         val number = PhoneNumbers.normalize(current.phone, current.countryCode)
         if (number == null) {
-            _ui.update { it.copy(errorMessage = "Enter a valid mobile number for the selected country") }
+            _ui.update { it.copy(otpError = OtpError.NUMBER, errorMessage = null) }
             return
         }
         // V2 login protocol (official 13.6.0): PKCE challenge goes with the OTP
         // request, the verifier proves possession at verify time.
         val pkce = LoginPkce.newPair()
-        _ui.update { it.copy(phone = number.national, countryCode = number.region, pkce = pkce,
-            isLoading = true, errorMessage = null) }
+        _ui.update { it.copy(phone = number.national, countryCode = number.region,
+            isLoading = true, resending = it.step == AuthStep.OTP, errorMessage = null, otpError = null) }
         authApi.requestOtpV2(number.national, number.region, pkce, whatsapp = false) { result ->
             _ui.update { state ->
                 result.fold(
-                    onSuccess = {
-                        state.copy(step = AuthStep.OTP, otp = "", isLoading = false, errorMessage = null,
-                            resendAvailableAtMillis = System.currentTimeMillis() + 30_000L)
-                    },
-                    onFailure = { error ->
-                        state.copy(
-                            isLoading = false,
-                            pkce = null,
-                            errorMessage = explainAuthError(error.message ?: "Could not send OTP")
-                        )
-                    }
+                    onSuccess = { state.codeSent(pkce, System.currentTimeMillis()) },
+                    onFailure = { state.codeFailed(it) }
                 )
             }
         }
@@ -127,26 +112,22 @@ class AuthViewModel(
         val phone = state.phone.trim()
         val otp = state.otp.trim()
         val pkce = state.pkce ?: run {
-            _ui.update { it.copy(errorMessage = "Restart the sign-in — the OTP request did not complete.") }
+            _ui.update { it.startOver().copy(errorMessage = "Request a new code to continue.") }
             return
         }
         if (otp.length < 4) {
             _ui.update { it.copy(errorMessage = "Enter the OTP from SMS") }
             return
         }
-        _ui.update { it.copy(isLoading = true, errorMessage = null) }
+        _ui.update { it.copy(isLoading = true, errorMessage = null, otpError = null) }
         authApi.verifyOtpV2(phone, otp, state.countryCode, pkce, whatsapp = false) { result ->
             result.fold(
                 onSuccess = { login ->
+                    _ui.update { it.copy(step = AuthStep.SCOOTER_SELECT, otp = "", pkce = null, resendAvailableAtMillis = 0L) }
                     discoverScooters(login.token, phone, login.refreshToken)
                 },
                 onFailure = { error ->
-                    _ui.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = explainAuthError(error.message)
-                        )
-                    }
+                    _ui.update { it.codeFailed(error, verifying = true) }
                 }
             )
         }
@@ -175,13 +156,11 @@ class AuthViewModel(
                         onSuccess = { login ->
                             discoverScooters(login.token, "", login.refreshToken)
                         },
-                        onFailure = { error ->
+                        onFailure = {
                             _ui.update {
                                 it.copy(
                                     isLoading = false,
-                                    errorMessage = explainAuthError(
-                                        error.message ?: "Refresh token was rejected"
-                                    )
+                                    errorMessage = "Sign-in failed. Sign in again with your mobile number."
                                 )
                             }
                         }
@@ -221,8 +200,7 @@ class AuthViewModel(
                         )
                     )
                 },
-                onFailure = { error ->
-                    // Refresh token dead — the only honest way out is a fresh sign-in.
+                onFailure = {
                     repository.clearCredentials()
                     sessionStore.clear()
                     _ui.update {
@@ -230,7 +208,7 @@ class AuthViewModel(
                             step = AuthStep.PHONE,
                             phone = session.phone.orEmpty(),
                             countryCode = session.countryCode,
-                            errorMessage = "Session expired and could not be renewed (${error.message}). Sign in again with OTP, or paste a fresh refresh token."
+                            errorMessage = "Your session ended. Sign in again with your mobile number."
                         )
                     }
                 }
@@ -246,20 +224,6 @@ class AuthViewModel(
         if (remainingSec < 48L * 3600L) ensureFreshSession()
     }
 
-    /** Translate server gates into honest, actionable guidance. */
-    private fun explainAuthError(message: String?): String {
-        val raw = message ?: return "Sign-in failed. Please try again."
-        if (raw.contains("[appcheck:missing]") || raw.contains("[appcheck:invalid]") ||
-            raw.contains("Outdated App version", ignoreCase = true)) {
-            return "Ather requires the official app (Google Play verification) for fresh OTP logins — " +
-                "independent apps cannot pass that check. The reliable way in: paste a refresh " +
-                "token from a login capture in Advanced options below — it signs you in and " +
-                "renews itself automatically from then on (no OTP needed ever again). " +
-                "A session JWT from a logged-in device also works. See docs/AUTH-MIGRATION.md."
-        }
-        return raw
-    }
-
     fun selectScooter(scooter: DiscoveredScooter) {
         val token = _ui.value.pendingToken ?: return
         completeSession(token, scooter, _ui.value.phone, _ui.value.pendingRefreshToken)
@@ -272,16 +236,7 @@ class AuthViewModel(
     }
 
     fun backToPhone() {
-        _ui.update {
-            it.copy(
-                step = AuthStep.PHONE,
-                otp = "",
-                pendingToken = null,
-                scooters = emptyList(),
-                isLoading = false,
-                errorMessage = null
-            )
-        }
+        _ui.update { if (it.isLoading) it else it.startOver() }
     }
 
     fun logout() {
@@ -306,7 +261,7 @@ class AuthViewModel(
                                 pendingRefreshToken = refreshToken,
                                 scooters = emptyList(),
                                 isLoading = false,
-                                errorMessage = "No scooters linked on this account yet."
+                                errorMessage = "No scooters are linked to this number. Check the account or try again."
                             )
                         }
                     }
@@ -319,7 +274,7 @@ class AuthViewModel(
                                 step = AuthStep.PHONE,
                                 phone = phone,
                                 countryCode = _ui.value.countryCode,
-                                errorMessage = error.message
+                                errorMessage = "Your session ended. Sign in again to reconnect."
                             )
                         }
                     } else {
@@ -330,8 +285,7 @@ class AuthViewModel(
                                 pendingRefreshToken = refreshToken,
                                 scooters = emptyList(),
                                 isLoading = false,
-                                errorMessage = error.message
-                                    ?: "Could not load scooters. Tap Retry."
+                                errorMessage = "Couldn’t load your scooters. Check your connection and try again."
                             )
                         }
                     }
@@ -355,24 +309,23 @@ class AuthViewModel(
             expiresAtEpochSec = JwtExpiry.expiresAtEpochSec(token),
             refreshToken = refreshToken
         )
-        sessionStore.save(session)
-        repository.applyCredentials(session.token, session.vehicleUuid)
-        _ui.update {
-            it.copy(
-                step = AuthStep.READY,
-                session = session,
-                isLoading = false,
-                errorMessage = null,
-                pendingToken = null,
-                pendingRefreshToken = null
-            )
+        if (!session.isComplete) {
+            _ui.update { it.startOver().copy(errorMessage = "Your session ended. Sign in again to reconnect.") }
+            return
         }
+        sessionStore.save(session)
+        // StateFlow skips identical values. Finish the form even if the saved session is unchanged.
+        _ui.value = readyState(session)
     }
+
+    private fun readyState(session: AuthSession) = AuthUiState(
+        step = AuthStep.READY, session = session, phone = session.phone.orEmpty(), countryCode = session.countryCode
+    )
 
     private fun initialState(): AuthUiState {
         val session = sessionStore.current()
         return if (session?.isComplete == true) {
-            AuthUiState(step = AuthStep.READY, session = session, phone = session.phone.orEmpty(), countryCode = session.countryCode)
+            readyState(session)
         } else {
             AuthUiState()
         }

@@ -195,7 +195,7 @@ class ChargingNotificationManager private constructor(private val context: Conte
         timeToFull: Double? = null
     ): Notification {
         val socInt = soc?.roundToInt()?.coerceIn(0, 100)
-        val title = if (socInt != null) "AtherMate Charging — $socInt%" else "AtherMate Charging"
+        val title = if (socInt != null) "ScootKite Charging — $socInt%" else "ScootKite Charging"
         val contentText = when {
             socInt != null && socInt < 80 && timeToEighty != null && timeToEighty > 0.0 -> {
                 val eta80 = timeToEighty.roundToInt()
@@ -213,7 +213,7 @@ class ChargingNotificationManager private constructor(private val context: Conte
 
         return NotificationCompat.Builder(appContext, CHANNEL_PROGRESS_ID)
             .setSmallIcon(R.drawable.ic_stat_charging)
-            .setColor(0xFF34D399.toInt())
+            .setColor(0xFF008460.toInt())
             .setContentTitle(title)
             .setContentText(contentText)
             .setProgress(100, socInt ?: 0, socInt == null)
@@ -241,7 +241,7 @@ class ChargingNotificationManager private constructor(private val context: Conte
         val pendingIntent = createDashboardPendingIntent(NOTIFICATION_ID_ALERT_80)
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ALERTS_ID)
             .setSmallIcon(R.drawable.ic_stat_charging)
-            .setContentTitle("AtherMate — 80% Charged")
+            .setContentTitle("ScootKite — 80% Charged")
             .setContentText("Optimal battery health limit reached (80%).")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOnlyAlertOnce(true)
@@ -258,7 +258,7 @@ class ChargingNotificationManager private constructor(private val context: Conte
         val pendingIntent = createDashboardPendingIntent(NOTIFICATION_ID_ALERT_100)
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ALERTS_ID)
             .setSmallIcon(R.drawable.ic_stat_charging)
-            .setContentTitle("AtherMate — Fully Charged")
+            .setContentTitle("ScootKite — Fully Charged")
             .setContentText("Battery reached 100%. Vehicle is ready to ride.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOnlyAlertOnce(true)

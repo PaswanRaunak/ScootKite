@@ -3,7 +3,6 @@ package io.ather.pro.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,11 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -115,15 +109,9 @@ fun BatteryHistoryCard(dashboard: ScooterDashboardState, modifier: Modifier = Mo
                     color = if (isLive && selected == null) colors.secondary else colors.onSurfaceVariant
                 )
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TimeWindow.entries.forEach { option ->
-                    FilterChip(
-                        selected = window == option,
-                        onClick = { window = option; inspection = null },
-                        label = { Text(option.label) }
-                    )
-                }
+            io.ather.pro.ui.theme.GlassSegments(TimeWindow.entries, window, { it.label }) {
+                window = it
+                inspection = null
             }
             Text("Last 24 hours saved on this phone · Gaps mean no readings" + (chargeLimitPercent?.let { " · Dashed limit $it%" } ?: ""),
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)

@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -17,9 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.ather.pro.domain.model.ScooterDashboardState
 import io.ather.pro.domain.monitoring.MaintenancePolicy
@@ -40,10 +36,9 @@ fun MaintenanceCard(dashboard: ScooterDashboardState, modifier: Modifier = Modif
     val odometerKm = dashboard.telemetry?.odoKm?.takeIf { it.isFinite() && it > 0.0 }
     val colors = MaterialTheme.colorScheme
 
-    Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+    io.ather.pro.ui.theme.GlassCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("SERVICE SCHEDULE", style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant, letterSpacing = 1.4.sp)
+            Text("Service schedule", style = MaterialTheme.typography.titleMedium)
 
             // Service row
             when {

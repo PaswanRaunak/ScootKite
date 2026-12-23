@@ -60,7 +60,7 @@ fun ScrubChart(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = series.title.uppercase(Locale.US),
+                    text = series.title,
                     color = colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall
                 )

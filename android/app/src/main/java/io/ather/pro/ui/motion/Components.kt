@@ -10,12 +10,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import io.ather.pro.ui.theme.glassRim
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -56,8 +63,20 @@ fun FilledActionButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val (source, scale) = rememberPressScale()
-    Button(onClick = onClick, modifier = modifier.then(scale),
-        enabled = enabled, interactionSource = source) { content() }
+    val colors = MaterialTheme.colorScheme
+    val base = if (enabled) colors.primary else colors.onSurface.copy(alpha = .075f)
+    Button(
+        onClick = onClick, enabled = enabled, interactionSource = source,
+        modifier = modifier.heightIn(min = 50.dp).then(scale)
+            .background(base, CircleShape)
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .08f), Color.Transparent)), CircleShape)
+            .glassRim(CircleShape),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
+            contentColor = colors.onPrimary, disabledContentColor = colors.onSurfaceVariant
+        ),
+        content = content
+    )
 }
 
 @Composable
@@ -68,7 +87,7 @@ fun TonalActionButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val (source, scale) = rememberPressScale()
-    FilledTonalButton(onClick = onClick, modifier = modifier.then(scale),
+    FilledTonalButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).then(scale),
         enabled = enabled, interactionSource = source) { content() }
 }
 
@@ -80,7 +99,7 @@ fun OutlinedActionButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val (source, scale) = rememberPressScale()
-    OutlinedButton(onClick = onClick, modifier = modifier.then(scale),
+    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).then(scale),
         enabled = enabled, interactionSource = source) { content() }
 }
 
@@ -92,7 +111,7 @@ fun TextActionButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val (source, scale) = rememberPressScale()
-    TextButton(onClick = onClick, modifier = modifier.then(scale),
+    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).then(scale),
         enabled = enabled, interactionSource = source) { content() }
 }
 
