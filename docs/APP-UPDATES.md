@@ -1,6 +1,6 @@
 # GitHub app updates
 
-ScootKite checks the latest stable release of `PaswanRaunak/athermate` on opening the app (at most once every six hours) and approximately daily through WorkManager. Android can delay background checks. Settings → App updates also has **Check now**. A new version displays a banner and one notification per release if notifications are allowed. No account login or GitHub token is used for these requests.
+ScootKite checks the latest stable release of `PaswanRaunak/ScootKite` on opening the app (at most once every six hours) and approximately daily through WorkManager. Android can delay background checks. Settings → App updates also has **Check now**. A new version displays a banner and one notification per release if notifications are allowed. No account login or GitHub token is used for these requests.
 
 Users review the release notes, tap **Download update**, and then **Install update**. The download must match its size, checksum when supplied, application ID, version and installed signing certificate. Android may ask them to allow installations from ScootKite and always shows its installation confirmation. The update retains app data. Downloads occur only on request; leaving the screen keeps downloading while the process lives. A killed process requires a fresh download.
 

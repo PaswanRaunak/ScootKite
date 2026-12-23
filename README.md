@@ -11,7 +11,7 @@
 
 ScootKite was previously called AtherMate. It runs on Android 8.0 and later.
 
-[Download ScootKite v1.7.0](https://github.com/PaswanRaunak/athermate/releases/download/v1.7.0/ScootKite-v1.7.0-release.apk) · [Release notes](https://github.com/PaswanRaunak/athermate/releases/tag/v1.7.0)
+[Download ScootKite v1.7.0](https://github.com/PaswanRaunak/ScootKite/releases/download/v1.7.0/ScootKite-v1.7.0-release.apk) · [Release notes](https://github.com/PaswanRaunak/ScootKite/releases/tag/v1.7.0)
 
 Install the APK over your existing AtherMate installation to keep your settings.
 
@@ -19,7 +19,17 @@ Install the APK over your existing AtherMate installation to keep your settings.
 
 Ather and its model names identify compatible vehicles. All trademarks belong to their respective owners.
 
-<img src="android/app/src/main/res/drawable-nodpi/scootkite_coast.png" width="640" alt="A white electric scooter parked along the coast in daylight">
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/welcome.png" width="31%" alt="Welcome screen with Bluetooth and phone sign-in options">
+  <img src="docs/screenshots/dashboard-light.png" width="31%" alt="Light dashboard showing battery level and estimated range">
+  <img src="docs/screenshots/dashboard-dark.png" width="31%" alt="Dark dashboard showing battery level and estimated range">
+</p>
+
+The dashboard screenshots use sample ride data.
+
+If an older version cannot check for updates after the repository rename, download the APK above and install it over the existing app.
 
 ## Getting started
 
@@ -30,7 +40,7 @@ The default [scooter illustration](docs/PRODUCT-IMAGES.md) follows the app’s l
 ## Project credits and source status
 
 - [@karmugilen’s Athr+](https://github.com/karmugilen/athr-plus) supplied the v1.1.x foundation, including the Kotlin and Compose architecture, navigation, sign-in and cloud client, scooter monitoring, charge limiter, battery history, theming, original artwork and widget, Rust calculations, maps, update system, build setup and documentation.
-- [@PaswanRaunak’s AtherMate](https://github.com/PaswanRaunak/athermate) added the Bluetooth dashboard link and Quick Settings tile, charging history and widget, ride insights, range learning, UI redesign, app icon and subsequent releases.
+- [@PaswanRaunak’s AtherMate](https://github.com/PaswanRaunak/ScootKite) added the Bluetooth dashboard link and Quick Settings tile, charging history and widget, ride insights, range learning, UI redesign, app icon and subsequent releases.
 
 This repository has no project-wide license. Third-party components remain subject to their own licenses.
 

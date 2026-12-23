@@ -71,7 +71,7 @@ internal class GithubReleaseSource {
     }
 
     companion object {
-        const val REPO = "PaswanRaunak/athermate"
+        const val REPO = "PaswanRaunak/ScootKite"
         const val MAX_APK_BYTES = 150L * 1024 * 1024
     }
 }
