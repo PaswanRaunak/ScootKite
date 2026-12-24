@@ -141,23 +141,12 @@ fun BluetoothScreen(
     }
 
     // --- QR pairing -----------------------------------------------------------
-    var showScanner by remember { mutableStateOf(false) }
+    var showScanner by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var qrTarget by remember { mutableStateOf<QrPairing.Payload?>(null) }
     var qrNotice by remember { mutableStateOf<String?>(null) }
     var unknownPayload by remember { mutableStateOf<String?>(null) }
     val latestState by rememberUpdatedState(state)
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) showScanner = true
-    }
-
-    fun startQrPairing() {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            showScanner = true
-        } else {
-            cameraLauncher.launch(Manifest.permission.CAMERA)
-        }
-    }
 
     fun connectDash(device: BleDeviceUi) {
         onStopScan()
@@ -265,7 +254,7 @@ fun BluetoothScreen(
                         } else {
                             Button(onClick = onScan, enabled = state.adapterEnabled) { Text(if (state.connection == BleConnection.CONNECTED) "Scan again" else "Scan nearby") }
                         }
-                        OutlinedButton(onClick = ::startQrPairing, enabled = state.adapterEnabled) {
+                        OutlinedButton(onClick = { showScanner = true }, enabled = state.adapterEnabled) {
                             Icon(Icons.Filled.QrCode2, contentDescription = null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Pair via QR")
@@ -359,7 +348,11 @@ fun BluetoothScreen(
     }
 
     if (showScanner) {
-        Box(Modifier.fillMaxSize()) {
+        // The signed-out screen hosts the list in a Column. Give the scanner its own window.
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showScanner = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             QrScanScreen(
                 onDecoded = { text ->
                     showScanner = false

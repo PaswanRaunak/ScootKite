@@ -65,6 +65,17 @@ fun QrScanScreen(onDecoded: (String) -> Unit, onClose: () -> Unit) {
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         granted = it
     }
+    var requested by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!granted && !requested) {
+            requested = true
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        granted = hasCamera(context)
+        onPauseOrDispose { }
+    }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (granted) {
@@ -85,6 +96,12 @@ fun QrScanScreen(onDecoded: (String) -> Unit, onClose: () -> Unit) {
                 Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
                     Text("Allow camera")
                 }
+                androidx.compose.material3.TextButton(onClick = {
+                    context.startActivity(android.content.Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", context.packageName, null)
+                    ))
+                }) { Text("Open app settings", color = Color.White) }
             }
         }
         IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(14.dp).themeGlassSurface(RoundedCornerShape(50))) {
@@ -109,7 +126,10 @@ fun QrScanScreen(onDecoded: (String) -> Unit, onClose: () -> Unit) {
 private fun CameraWithDecoder(onDecoded: (String) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val previewView = remember { PreviewView(context) }
+    val previewView = remember {
+        PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE }
+    }
+    var failed by remember { mutableStateOf(false) }
     val executor = remember { Executors.newSingleThreadExecutor() }
     val providerState = remember { mutableStateOf<ProcessCameraProvider?>(null) }
     val decoded = remember { AtomicBoolean(false) }
@@ -123,12 +143,25 @@ private fun CameraWithDecoder(onDecoded: (String) -> Unit) {
     }
 
     LaunchedEffect(Unit) {
-        val future = ProcessCameraProvider.getInstance(context)
-        providerState.value = suspendCancellableCoroutine { cont ->
-            future.addListener({
-                runCatching { cont.resume(future.get()) }
-            }, ContextCompat.getMainExecutor(context))
+        try {
+            val future = ProcessCameraProvider.getInstance(context)
+            providerState.value = suspendCancellableCoroutine { cont ->
+                future.addListener({
+                    if (cont.isActive) cont.resumeWith(runCatching { future.get() })
+                }, ContextCompat.getMainExecutor(context))
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
         }
+    }
+
+    if (failed) {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text("Camera unavailable. Close the scanner and try again, or use Scan nearby.", color = Color.White)
+        }
+        return
     }
 
     providerState.value?.let { provider ->
@@ -147,7 +180,13 @@ private fun CameraWithDecoder(onDecoded: (String) -> Unit) {
                 }
             }
             provider.unbindAll()
-            provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+            try {
+                val selector = if (provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA))
+                    CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
+                provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+            } catch (_: Exception) {
+                failed = true
+            }
         }
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
     }

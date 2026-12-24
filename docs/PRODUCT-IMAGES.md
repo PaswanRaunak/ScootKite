@@ -1,6 +1,6 @@
 # ScootKite artwork
 
-The default welcome and dashboard scenes are AI-generated anime-style illustrations of a fictional electric scooter. The daylight scene was generated from a text description. The night scene uses the daylight illustration as its reference. Neither scene uses a manufacturer product photograph as input.
+The welcome screen and dashboard show an illustrated scooter on the coast. A product photo of the Ather 450X in Still White served as a reference for the scooter’s shape and proportions. The night scene uses the daylight illustration as its reference. The app bundles only the two illustrations for these scenes.
 
 | Theme | Bundled illustration |
 | --- | --- |
