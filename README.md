@@ -7,11 +7,11 @@
 >
 > **Bluetooth still works without login.** Choose **Connect via Bluetooth** on the welcome screen to pair your scooter.
 >
-> v1.7.0 is the final release. This project is no longer maintained. Thank you to everyone who used the app, reported issues and supported its development.
+> v1.7.1 is the final release. This project is no longer maintained. Thank you to everyone who used the app, reported issues and supported its development.
 
 ScootKite was previously called AtherMate. It runs on Android 8.0 and later.
 
-[Download ScootKite v1.7.0](https://github.com/PaswanRaunak/ScootKite/releases/download/v1.7.0/ScootKite-v1.7.0-release.apk) · [Release notes](https://github.com/PaswanRaunak/ScootKite/releases/tag/v1.7.0)
+[Download ScootKite v1.7.1](https://github.com/PaswanRaunak/ScootKite/releases/download/v1.7.1/ScootKite-v1.7.1-release.apk) · [Release notes](https://github.com/PaswanRaunak/ScootKite/releases/tag/v1.7.1)
 
 Install the APK over your existing AtherMate installation to keep your settings.
 
